@@ -148,8 +148,11 @@ code{font-family:Menlo,Consolas,monospace;font-size:12.5px}
 
 <script>
 const DATA = /*__DATA__*/null;
-const S = DATA.snaps, N = S.length, P = DATA.published, HORIZON = 72*3600;
-const LIVE = new URLSearchParams(location.search).has('live');
+const REC = DATA.rec || null;          // frames recorded from a real Spark run (static replay page)
+const S = REC || DATA.snaps, N = S.length, P = DATA.published, HORIZON = 72*3600;
+const LIVE = !REC && new URLSearchParams(location.search).has('live');
+const SPARK = LIVE || !!REC;           // numbers come from Spark (live or recorded)
+const MASK = !!DATA.masked;            // public build: comment and danmaku text removed
 const $ = id => document.getElementById(id);
 const p2 = x => String(x).padStart(2,'0');
 const bj = t => { const d = new Date((t + 8*3600)*1000);
@@ -164,10 +167,12 @@ const I18N = {
  zh: {
   doc: '流式回放演示 · 单个视频', langBtn: 'EN',
   badgeOff: '回放 · 离线 Python 引擎（预先算好）', badgeLive: '实时 · Kafka → Spark Structured Streaming',
+  badgeRec: '录制 · 一次真实的 Kafka → Spark Structured Streaming 运行', hidden: '（原文已隐藏）',
   play: '▶ 播放', pause: '❚❚ 暂停', reset: '⟲ 从头', speed: '速度', perSec: n => `${n} 批/秒`,
-  meta: d => `${esc(d.bvid)} · UP主 ${esc(d.author)} · ${esc(d.category)} · 发布于 ${bj(P)}（北京时间）· 回放发布后 72 小时的 ${d.n_events.toLocaleString()} 条评论和弹幕`,
+  meta: d => `${esc(d.bvid)} · ${d.author ? `UP主 ${esc(d.author)} · ` : ''}${esc(d.category)} · 发布于 ${bj(P)}（北京时间）· 回放发布后 72 小时的 ${d.n_events.toLocaleString()} 条评论和弹幕`,
   clockOff: (t,k) => `模拟时间 <b>${bj(t)}</b>（发布后 ${rel(t)}）· 第 ${k}/${N} 批`,
   clockLive: (t,id,ago) => `模拟时间 <b>${bj(t)}</b>（发布后 ${rel(t)}）· Spark 批次 #${id} · ${ago} 秒前更新`,
+  clockRec: (t,id,k) => `模拟时间 <b>${bj(t)}</b>（发布后 ${rel(t)}）· Spark 批次 #${id} · 第 ${k}/${N} 帧`,
   waiting: '正在等待 Spark 作业的数据。请先运行 <code>./run_live.sh</code>，并通过 <code>http://127.0.0.1:8765/replay_demo.html?live</code> 打开本页。',
   stopped: 'Spark 作业已停止，下面是它最后一次写出的状态。',
   tC: '累计评论（已处理）', tD: '累计弹幕（已处理）', tH: '过去 1 小时互动', tS: '热度状态',
@@ -197,21 +202,27 @@ const I18N = {
     1% 重复投递，0.5% 故意损坏。Spark Structured Streaming 每 2 秒一个微批：<code>from_json</code> 解析，坏记录写入 <code>bili.dead_letter</code>；
     <code>withWatermark</code>（15 分钟）+ <code>dropDuplicatesWithinWatermark</code> 去重并丢弃迟到数据；
     <code>foreachBatch</code> 更新 10 分钟窗口、关键词和提醒（≥ ${c.hot} 升温，&lt; ${c.cool} 降温），写出 <code>live/state.json</code>，本页每秒读取一次。`,
+  exRec: c => `这是一次真实运行的录制：producer 把历史评论和弹幕写入 Kafka，1% 重复投递，0.5% 故意损坏；
+    Spark Structured Streaming 每 2 秒一个微批，坏记录写入 <code>bili.dead_letter</code>，<code>withWatermark</code>（15 分钟）+ <code>dropDuplicatesWithinWatermark</code> 去重并丢弃迟到数据，
+    <code>foreachBatch</code> 更新 10 分钟窗口、关键词和提醒（≥ ${c.hot} 升温，&lt; ${c.cool} 降温）。
+    每个 Spark 批次的输出存成一帧，本页按顺序播放；所有数字都是 Spark 算出来的。`,
   foot: d => [
     `评论来自一次性完整抓取（只用了 ctime 和正文），点赞数、回复数是抓取时的最终值，属于"未来信息"，回放中没有使用。`,
     `弹幕只有抽样存档（本视频总弹幕 ${d.danmaku_total_now.toLocaleString()} 条，存档 ${d.n_dm_archived.toLocaleString()} 条），B站接口不返回全部历史弹幕，因此弹幕量偏低。`,
     `存档弹幕只落在视频前 ${mmss(d.cover)}（视频全长 ${mmss(d.duration)}），高能时刻条右侧的灰色是存档缺口，不代表没人发弹幕。`,
     `抓取前已删除的评论和弹幕不在数据里，回放出来的历史比真实情况"干净"。`,
-    `投递延迟、重复投递${LIVE ? '和损坏记录' : ''}是人为模拟的，用于演示水位线、去重${LIVE ? '和死信队列' : ''}；用户 ID 已哈希，页面不显示任何用户名。`,
-    `评论和弹幕正文保持原文（中文），英文界面不翻译内容。`],
+    `投递延迟、重复投递${SPARK ? '和损坏记录' : ''}是人为模拟的，用于演示水位线、去重${SPARK ? '和死信队列' : ''}；用户 ID 已哈希，页面不显示任何用户名。`,
+    MASK ? `公开版本不含评论和弹幕原文，只保留统计、图表和关键词。` : `评论和弹幕正文保持原文（中文），英文界面不翻译内容。`],
  },
  en: {
   doc: 'Streaming replay demo · one video', langBtn: '中文',
   badgeOff: 'Replay · offline Python engine (precomputed)', badgeLive: 'Live · Kafka → Spark Structured Streaming',
+  badgeRec: 'Recording · one real Kafka → Spark Structured Streaming run', hidden: '(text hidden)',
   play: '▶ Play', pause: '❚❚ Pause', reset: '⟲ Restart', speed: 'Speed', perSec: n => `${n} batch${n>1?'es':''}/s`,
-  meta: d => `${esc(d.bvid)} · uploader ${esc(d.author)} · ${esc(d.category)} · published ${bj(P)} (Beijing time) · replaying ${d.n_events.toLocaleString()} comments and danmaku from the first 72 hours`,
+  meta: d => `${esc(d.bvid)} · ${d.author ? `uploader ${esc(d.author)} · ` : ''}${esc(d.category)} · published ${bj(P)} (Beijing time) · replaying ${d.n_events.toLocaleString()} comments and danmaku from the first 72 hours`,
   clockOff: (t,k) => `Simulated time <b>${bj(t)}</b> (${rel(t)} after publish) · batch ${k}/${N}`,
   clockLive: (t,id,ago) => `Simulated time <b>${bj(t)}</b> (${rel(t)} after publish) · Spark batch #${id} · updated ${ago}s ago`,
+  clockRec: (t,id,k) => `Simulated time <b>${bj(t)}</b> (${rel(t)} after publish) · Spark batch #${id} · frame ${k}/${N}`,
   waiting: 'Waiting for data from the Spark job. Start <code>./run_live.sh</code> first and open this page at <code>http://127.0.0.1:8765/replay_demo.html?live</code>.',
   stopped: 'The Spark job has stopped; this is the last state it wrote.',
   tC: 'Comments processed', tD: 'Danmaku processed', tH: 'Interactions, past hour', tS: 'Heat status',
@@ -241,13 +252,17 @@ const I18N = {
     1% are delivered twice and 0.5% are deliberately corrupted. Spark Structured Streaming runs a micro-batch every 2 seconds: <code>from_json</code> parses each record and bad ones go to <code>bili.dead_letter</code>;
     <code>withWatermark</code> (15 min) + <code>dropDuplicatesWithinWatermark</code> remove duplicates and drop late data;
     <code>foreachBatch</code> updates the 10-minute windows, keywords and alerts (≥ ${c.hot} rising, &lt; ${c.cool} cooling) and writes <code>live/state.json</code>, which this page reads every second.`,
+  exRec: c => `This is a recording of one real run: a producer writes the historical comments and danmaku to Kafka, with 1% delivered twice and 0.5% deliberately corrupted;
+    Spark Structured Streaming runs a micro-batch every 2 seconds, sends bad records to <code>bili.dead_letter</code>, and uses <code>withWatermark</code> (15 min) + <code>dropDuplicatesWithinWatermark</code> to remove duplicates and drop late data;
+    <code>foreachBatch</code> updates the 10-minute windows, keywords and alerts (≥ ${c.hot} rising, &lt; ${c.cool} cooling).
+    Each Spark batch's output was saved as one frame and this page plays them in order; every number was computed by Spark.`,
   foot: d => [
     `Comments come from a one-off full crawl; only ctime and text are used. Like and reply counts are final values at crawl time (future information) and are not used in the replay.`,
     `Danmaku come from a sampled archive only (this video has ${d.danmaku_total_now.toLocaleString()} danmaku in total, ${d.n_dm_archived.toLocaleString()} archived); the Bilibili API does not return the full history, so danmaku volume is understated.`,
     `Archived danmaku only cover the first ${mmss(d.cover)} of the video (full length ${mmss(d.duration)}); the grey cells on the right of the highlight strip are an archive gap, not an absence of danmaku.`,
     `Comments and danmaku deleted before the crawl are missing, so the replayed history is "cleaner" than reality.`,
-    `Delivery delays, duplicates${LIVE ? ' and corrupted records' : ''} are simulated to demonstrate watermarks, dedupe${LIVE ? ' and the dead-letter queue' : ''}; user IDs are hashed and no usernames are shown.`,
-    `Comment and danmaku text is shown in the original Chinese; the English interface does not translate content.`],
+    `Delivery delays, duplicates${SPARK ? ' and corrupted records' : ''} are simulated to demonstrate watermarks, dedupe${SPARK ? ' and the dead-letter queue' : ''}; user IDs are hashed and no usernames are shown.`,
+    MASK ? `This public version contains no comment or danmaku text; only counts, charts and keywords are kept.` : `Comment and danmaku text is shown in the original Chinese; the English interface does not translate content.`],
  },
 };
 // 中英对照: every string = Chinese + <span class="en">English</span>; a few keys are merged by hand to avoid repeating numbers
@@ -261,6 +276,7 @@ Object.assign(I18N.bi, {
   perSec: n => `${n} 批/秒 · batch${n>1?'es':''}/s`,
   clockOff: (t,k) => `模拟时间 Simulated time <b>${bj(t)}</b> · 发布后 since publish ${rel(t)} · 第 ${k}/${N} 批 batch`,
   clockLive: (t,id,ago) => `模拟时间 Simulated time <b>${bj(t)}</b> · 发布后 since publish ${rel(t)} · Spark 批次 batch #${id} · ${ago} 秒前 s ago`,
+  clockRec: (t,id,k) => `模拟时间 Simulated time <b>${bj(t)}</b> · 发布后 since publish ${rel(t)} · Spark 批次 batch #${id} · 第 ${k}/${N} 帧 frame`,
   delta: n => `本批 this batch +${n}`, growth: g => `相对前 1 小时 vs previous hour ×${g}`,
   nAlerts: n => `已触发提醒 alerts: ${n}`, rate: x => `${x} 条/秒 rows/s`,
   wmVal: (t,lag) => `${t}（落后 behind ${lag} min）`,
@@ -286,11 +302,11 @@ function applyStatic(){
   document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
   $('title').textContent = DATA.title;
   $('meta').innerHTML = L().meta(DATA);
-  $('badge').innerHTML = LIVE ? L().badgeLive : L().badgeOff;
+  $('badge').innerHTML = REC ? L().badgeRec : LIVE ? L().badgeLive : L().badgeOff;
   $('badge').className = 'badge' + (LIVE ? ' live' : '');
   [...$('speed').options].forEach(o => o.textContent = L().perSec(+o.dataset.n));
   $('play').innerHTML = timer ? L().pause : L().play;
-  $('explain').innerHTML = LIVE ? L().exLive(DATA.cfg) : L().exOff(DATA.cfg);
+  $('explain').innerHTML = REC ? L().exRec(DATA.cfg) : LIVE ? L().exLive(DATA.cfg) : L().exOff(DATA.cfg);
   const foot = L().foot(DATA);
   $('foot').innerHTML = (LANG === 'bi' ? foot : foot.map(esc)).map(s => `<li>${s}</li>`).join('');
 }
@@ -301,7 +317,8 @@ $('player').src = `https://player.bilibili.com/player.html?bvid=${DATA.bvid}&aut
 // ---------- time-series chart (x = simulated time since publish) ----------
 const ts = $('ts');
 const H = 260, M = {l:44, r:14, t:10, b:30};
-const yMaxOff = Math.max(...S.map(s => Math.max(s.win[0], s.win[1]))) * 1.08;
+const yMaxOff = REC ? Math.max(10, ...S[N-1].series.map(s => Math.max(s[1], s[2]))) * 1.08
+                    : Math.max(...S.map(s => Math.max(s.win[0], s.win[1]))) * 1.08;
 function niceTicks(max){ const step = Math.pow(10, Math.floor(Math.log10(max/4)));
   const m = [1,2,5,10].find(k => max/(k*step) <= 5) * step; const out=[]; for(let v=0; v<=max; v+=m) out.push(v); return out; }
 const geom = () => { const w = ts.clientWidth, iw = w-M.l-M.r, ih = H-M.t-M.b; return {w, iw, ih, x: t => M.l + iw*(t-P)/HORIZON}; };
@@ -379,7 +396,8 @@ $('hlBtns').addEventListener('click', ev => { const b = ev.target.closest('butto
 let view = null;
 function render(v){
   view = v; const T = L();
-  $('clock').innerHTML = LIVE ? T.clockLive(v.t, v.batch_id, Math.max(0, Math.round(Date.now()/1000 - v.updated))) : T.clockOff(v.t, v.k+1);
+  $('clock').innerHTML = REC ? T.clockRec(v.t, v.batch_id, v.k+1)
+    : LIVE ? T.clockLive(v.t, v.batch_id, Math.max(0, Math.round(Date.now()/1000 - v.updated))) : T.clockOff(v.t, v.k+1);
   $('tC').textContent = v.totals.comment.toLocaleString(); $('tCd').innerHTML = v.prev_totals ? T.delta(v.totals.comment - v.prev_totals.comment) : '';
   $('tD').textContent = v.totals.danmaku.toLocaleString(); $('tDd').innerHTML = v.prev_totals ? T.delta(v.totals.danmaku - v.prev_totals.danmaku) : '';
   $('tH').textContent = v.last_hour.toLocaleString(); $('tHd').innerHTML = T.growth(v.growth);
@@ -389,10 +407,10 @@ function render(v){
   const mx = v.keywords.length ? v.keywords[0][1] : 1;
   $('kw').innerHTML = v.keywords.length ? v.keywords.map(([w,c]) => `<span>${esc(w)}</span><div class="bar" style="width:${100*c/mx}%"></div><span style="color:var(--ink2)">${c}</span>`).join('')
     : `<span class="note">${T.kwNone}</span>`;
-  $('ticker').innerHTML = v.ticker.length ? v.ticker.slice().reverse().map(e => `<li><span class="tag ${e.k[0]}">${e.k==='comment'?T.tagC:T.tagD}</span><span class="tm">${rel(e.et)}</span><span>${esc(e.x)}</span></li>`).join('')
+  $('ticker').innerHTML = v.ticker.length ? v.ticker.slice().reverse().map(e => `<li><span class="tag ${e.k[0]}">${e.k==='comment'?T.tagC:T.tagD}</span><span class="tm">${rel(e.et)}</span><span${MASK ? ' class="note"' : ''}>${MASK ? T.hidden : esc(e.x)}</span></li>`).join('')
     : `<li class="note">${T.tkNone}</li>`;
   const wm = v.watermark ? T.wmVal(bj(v.watermark).slice(11), Math.round((v.t - v.watermark)/60)) : '—';
-  const rows = LIVE
+  const rows = SPARK
     ? [[T.pBatch, '#'+v.batch_id], [T.pOk, v.batch_ok], [T.pRate, T.rate(v.input_rps)], [T.pState, v.state_rows], [T.pWm, wm],
        [T.pLate, v.late_dropped], [T.pDup, v.dup_dropped], [T.pBadLive, v.bad_dropped], [T.pUniq, v.uniq_senders.toLocaleString()]]
     : [[T.pIn, v.batch_in], [T.pOk, v.batch_ok], [T.pWm, wm], [T.pLate, v.late_dropped], [T.pDup, v.dup_dropped],
@@ -408,7 +426,7 @@ let cur = 0, timer = null;
 function offView(k){ const s = S[k];
   return {...s, k, prev_totals: k ? S[k-1].totals : null, series: S.slice(0,k+1).map(x => [x.t, x.win[0], x.win[1]]),
           alerts: DATA.alerts.filter(a => a.t <= s.t)}; }
-function go(k){ cur = k; $('slider').value = k; render(offView(k)); }
+function go(k){ cur = k; $('slider').value = k; render(REC ? {...S[k], k} : offView(k)); }
 function play(){ if(timer){ stop(); return; } if(cur >= N-1) go(0);
   timer = setInterval(() => { if(cur >= N-1){ stop(); return; } go(cur+1); }, +$('speed').value); $('play').innerHTML = L().pause; }
 function stop(){ clearInterval(timer); timer = null; $('play').innerHTML = L().play; }
@@ -440,6 +458,7 @@ if(LIVE){
   $('speed').onchange = () => { if(timer){ stop(); play(); } };
   $('slider').oninput = e => go(+e.target.value);
   go(0);
+  if(REC) play();   // the recorded page starts playing on open; all controls stay usable
 }
 window.addEventListener('resize', () => { if(view) render(view); });
 </script>
