@@ -1,0 +1,6 @@
+pyspark==3.5.10
+kafka-python==3.0.13
+duckdb==2.0.1
+jieba==0.42.1
+pandas==3.1.2
+pyarrow==26.0.1
