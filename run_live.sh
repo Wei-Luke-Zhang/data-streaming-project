@@ -19,7 +19,8 @@ done
 [ -f replay_demo.html ] || "$PY" build_replay_demo.py
 mkdir -p live && rm -f live/state.json
 "$PY" -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 & HTTP=$!
-"$PY" spark_job.py & SPARK=$!
+# RECORD=path saves one frame per Spark batch and stops Spark 30 s after the stream goes quiet
+"$PY" spark_job.py ${RECORD:+--record "$RECORD" --idle-exit 30} & SPARK=$!
 trap 'kill $SPARK $HTTP 2>/dev/null; wait $SPARK 2>/dev/null' EXIT INT TERM
 
 until [ -f live/state.json ]; do sleep 1; done

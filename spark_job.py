@@ -145,7 +145,7 @@ class Radar:
         with self.lock:
             self.bad += n
 
-    def write(self, status):
+    def state(self, status):
         series = []
         if self.pub is not None:
             last = max(self.windows) if self.windows else self.pub
@@ -163,6 +163,10 @@ class Radar:
             "watermark": self.watermark, "late_dropped": self.late, "dup_dropped": self.dup,
             "bad_dropped": self.bad, "input_rps": self.input_rps, "state_rows": self.state_rows,
         }
+        return state
+
+    def write(self, status):
+        state = self.state(status)
         OUT.parent.mkdir(exist_ok=True)
         tmp = OUT.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
@@ -175,6 +179,7 @@ def main():
     ap.add_argument("--trigger", default="2 seconds")
     ap.add_argument("--starting-offsets", default="latest", help="latest | earliest")
     ap.add_argument("--idle-exit", type=float, default=0, help="stop after N real seconds without new rows (0 = never)")
+    ap.add_argument("--record", help="also save one state frame per Spark batch to this JSON file (for the static replay page)")
     a = ap.parse_args()
 
     spark = (SparkSession.builder.master("local[2]").appName("bili-heat-radar")
@@ -236,6 +241,7 @@ def main():
 
     print(f"[spark] running; checkpoint={ckpt}; writing {OUT}", flush=True)
     last_rows, last_change = 0, time.time()
+    frames, last_rec = [], None
     try:
         while q_radar.isActive:
             time.sleep(1)
@@ -244,6 +250,9 @@ def main():
             with radar.lock:
                 if radar.pub is not None:
                     radar.write("running")
+                    if a.record and radar.batch_id != last_rec:
+                        last_rec = radar.batch_id
+                        frames.append(radar.state("recorded"))
                 seen = sum(radar.totals.values()) + radar.late + radar.dup + radar.bad
             if seen != last_rows:
                 last_rows, last_change = seen, time.time()
@@ -256,6 +265,9 @@ def main():
     finally:
         with radar.lock:
             radar.write("stopped")
+        if a.record and frames:
+            Path(a.record).write_text(json.dumps(frames, ensure_ascii=False), encoding="utf-8")
+            print(f"[spark] recorded {len(frames)} frames -> {a.record}", flush=True)
         q_radar.stop()
         q_dlq.stop()
         spark.stop()
