@@ -2,6 +2,8 @@
 
 M2 IASO, Data Streaming, 2026–2027.
 
+**Website:** https://wei-luke-zhang.github.io/data-streaming-project/ (GitHub Pages, from `docs/` on branch `wei`)
+
 ## Purpose
 
 Bilibili creators and viewers only see a video's totals after the fact. This project replays the comments and danmaku (bullet comments) of Bilibili videos as a live stream and turns them into a heat radar that updates every two seconds:
@@ -78,6 +80,22 @@ page_multi.py      same MultiRadar with a pure-Python micro-batcher → out/rada
 - Heat = 2 × comments + 1 × danmaku. Real-time heat decays with a 30-minute half-life.
 - The predictor re-scores each video at 1 h, 2 h and 6 h after publish. Its label uses comments only, because the danmaku archive is truncated more for popular videos; `out/cache/model.json` compares it with a volume-only model.
 - Rising topics: mentions in the last 3 hours against the previous 24 hours, z = (now − base) / √(base + 1).
+
+## Website (GitHub Pages)
+
+The public site is https://wei-luke-zhang.github.io/data-streaming-project/, served from `docs/` on branch `wei`:
+
+- `docs/index.html`: landing page, edited by hand.
+- `docs/radar.html`: the multi-video radar, generated with no comment text and no uploader field.
+- `docs/single.html`: the single-video replay, generated from a recorded Spark run (`out/recordings/spark_run.json`).
+
+**Rule: the site is updated every time the work changes.** After any change to the pipeline, the templates or the data, run
+
+```bash
+./update_site.sh
+```
+
+It rebuilds the generated pages, commits `docs/` and pushes, and GitHub Pages updates about a minute later. Use `./update_site.sh --no-push` to rebuild without publishing. Only files listed in `.gitignore` under `docs/` are ever published.
 
 ## Data
 
