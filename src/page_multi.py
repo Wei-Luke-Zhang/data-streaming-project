@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import json
 import random
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import duckdb
 
 from multi_core import MultiRadar, load_inputs
-from paths import DATA, OUT, WEB
+from paths import DATA, OUT, ROOT, WEB
 from replay_engine import Event, simulate_arrivals
 
 HERE = Path(__file__).resolve().parent
@@ -47,7 +48,8 @@ def stream():
         yield e.arrival_time, rec, r < BAD_RATE
 
 
-def main():
+def main(public: bool = False):
+    """public=True: GitHub Pages build (docs/radar.html) without uploader names; comment text is never embedded."""
     videos, model = load_inputs()
     radar = MultiRadar(videos, model)
     t0, t1 = videos["t0"], videos["t1"]
@@ -108,17 +110,22 @@ def main():
     details = {b: radar.detail(b) for b in radar.v}
     for d in details.values():
         d.pop("ticker")
+        if public:
+            d.pop("author", None)
     vids = [{k: v[k] for k in ("bvid", "title", "author", "category", "late", "pub", "duration", "base_c", "base_d")}
             for v in videos["videos"]]
-    data = {"t0": t0, "t1": t1, "videos": vids, "snaps": snaps, "details": details,
+    if public:
+        for v in vids:
+            v["author"] = None
+    data = {"public": public, "t0": t0, "t1": t1, "videos": vids, "snaps": snaps, "details": details,
             "model": {**{k: model[k] for k in ("label_threshold_c72h", "top_share", "n_train", "n_test",
                                                "pos_rate_train", "pos_rate_test")},
                       "horizons": {h: {k: m[k] for k in ("h", "cut", "coef", "test", "test_volume_only", "topk",
                                                          "topk_precision", "topk_precision_volume_only", "calibration")}
                                    for h, m in model["horizons"].items()}}}
     html = (WEB / "template_multi.html").read_text(encoding="utf-8")
-    OUT.mkdir(exist_ok=True)
-    out = OUT / "radar_multi.html"
+    out = ROOT / "docs" / "radar.html" if public else OUT / "radar_multi.html"
+    out.parent.mkdir(exist_ok=True)
     out.write_text(html.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":"))),
                    encoding="utf-8")
     last = snaps[-1]
@@ -132,4 +139,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(public="--public" in sys.argv)

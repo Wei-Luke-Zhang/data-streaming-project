@@ -1,7 +1,12 @@
 # Data and anything derived from it (private; never commit)
 data/
 out/
-docs/
+# docs/ is the GitHub Pages site: only these files are published
+docs/*
+!docs/index.html
+!docs/radar.html
+!docs/single.html
+!docs/.nojekyll
 *.parquet
 *.duckdb
 *.csv

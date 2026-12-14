@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilibili Heat Radar · Data Streaming project</title>
+<!--
+  Group members: this page is plain HTML. Edit it on github.com (pencil icon) or locally,
+  commit to the publishing branch, and GitHub Pages updates in about a minute.
+  The two demo pages (single.html, radar.html) are generated: do not edit them by hand;
+  rebuild them with src/build_pages.py and `python3 src/page_multi.py --public`.
+-->
+<style>
+:root{--page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--s1:#2a78d6;--s2:#eb6834}
+@media (prefers-color-scheme: dark){:root{--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;--s1:#3987e5;--s2:#d95926}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Times New Roman","Songti SC","SimSun",serif;font-size:17px;line-height:1.55}
+.wrap{max-width:960px;margin:0 auto;padding:36px 24px 60px}
+h1{font-size:32px;margin:0 0 4px}
+h2{font-size:21px;margin:34px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--grid)}
+.zh{color:var(--muted);font-size:.8em;font-weight:400;margin-left:.4em}
+.lead{color:var(--ink2);font-size:18px;margin:6px 0 0}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.card{display:block;background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:16px 18px;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--s1)}
+.card h3{margin:0 0 6px;font-size:19px}
+.card p{margin:0;color:var(--ink2);font-size:15.5px}
+.card .go{display:inline-block;margin-top:10px;color:var(--s1);font-size:15px}
+pre{font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.5;background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:12px 14px;overflow:auto}
+code{font-family:Menlo,Consolas,monospace;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid)}
+th{font-weight:400;color:var(--muted);font-size:14px}
+.note{color:var(--muted);font-size:14.5px}
+a{color:var(--s1)}
+@media (max-width:700px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bilibili Heat Radar <span class="zh">B站热度雷达</span></h1>
+  <p class="lead">A streaming “tool + aggregator” for Bilibili: comments and danmaku are replayed through Kafka and
+    Spark Structured Streaming to rank videos by heat, flag videos likely to take off, and detect rising topics.</p>
+  <p class="note">PSL · Data Streaming · group project</p>
+
+  <div class="cards">
+    <a class="card" href="radar.html">
+      <h3>Multi-video radar <span class="zh">多视频雷达</span></h3>
+      <p>95 videos over 14 days: real-time and total heat rankings, early hit prediction at 1, 2 and 6 hours, rising topics, and late entrants picked up mid-way.</p>
+      <span class="go">Open the radar →</span>
+    </a>
+    <a class="card" href="single.html">
+      <h3>Single-video replay <span class="zh">单视频回放</span></h3>
+      <p>One video's comments and danmaku replayed from a recorded Spark run: windows, watermark, dedupe, the dead-letter queue and burst alerts.</p>
+      <span class="go">Open the replay →</span>
+    </a>
+  </div>
+
+  <h2>How it works <span class="zh">工作原理</span></h2>
+<pre>producer ──► Kafka topics (key = bvid) ──► Spark Structured Streaming (1 s trigger)
+                                             ├─ validation   → dead-letter topic
+                                             ├─ watermark 15 min + dropDuplicatesWithinWatermark
+                                             │    → foreachBatch: rankings, predictions, topics
+                                             └─ groupBy(window(10 min), bvid), append mode
+                                                  → final window counts
+batch layer: history of late entrants + logistic-regression predictor (time split)</pre>
+  <p>The pages here replay precomputed runs so they work without Kafka or Spark. To run the live pipeline, see the
+    <a href="https://github.com/Wei-Luke-Zhang/data-streaming-project">repository</a> (<code>./run_multi.sh</code>, <code>./run_single.sh</code>).</p>
+
+  <h2>Team <span class="zh">组员</span></h2>
+  <table>
+    <tr><th>Name</th><th>Role</th></tr>
+    <tr><td>Wei Zhang</td><td>Data, streaming pipeline, dashboards</td></tr>
+    <tr><td><i>(add your name)</i></td><td><i>(your part)</i></td></tr>
+    <tr><td><i>(add your name)</i></td><td><i>(your part)</i></td></tr>
+  </table>
+
+  <h2>Data and privacy <span class="zh">数据说明</span></h2>
+  <ul>
+    <li>Comments and danmaku come from a research crawl shared with coauthors and are not published here.</li>
+    <li>The public pages contain no comment or danmaku text and no usernames: only counts, charts, video titles and keywords. Uploader names appear only where they are part of a public video title.</li>
+    <li>Delivery delays, duplicates and corrupted records in the replay are simulated to exercise the pipeline.</li>
+  </ul>
+
+  <h2>Updating this site <span class="zh">如何更新</span></h2>
+  <ul>
+    <li>This page (<code>docs/index.html</code>) is hand-written: edit it on GitHub or locally and commit.</li>
+    <li><code>docs/radar.html</code> and <code>docs/single.html</code> are generated from the local data:
+      <code>python3 src/page_multi.py --public</code> and <code>python3 src/build_pages.py</code>.</li>
+  </ul>
+</div>
+</body>
+</html>

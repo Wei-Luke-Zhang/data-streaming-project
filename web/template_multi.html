@@ -274,7 +274,7 @@ const I18N = {
   thVideo: 'Video', thHeat: 'Heat', thDelta: 'Δ rank', thP: 'P(hit)', thTrend: 'Trend',
   newRank: 'new', lateT: 'late', rankNone: 'Nothing on the radar yet.', predNone: 'No video has been scored yet (the first score comes 1 hour after publish).',
   hit: '✓ hit', miss: '✗ no', hitTip: c => `Resolved: ${c} comments at 72 h`,
-  dMeta: v => `${esc(v.author)} · ${esc(v.category)} · published ${bj(v.pub)}`,
+  dMeta: v => `${v.author ? esc(v.author) + ' · ' : ''}${esc(v.category)} · published ${bj(v.pub)}`,
   notYet: 'Not tracked yet: none of its events has arrived.',
   secTs: 'Interactions per hour', secP: 'Hit probability', comments: 'Comments', danmaku: 'Danmaku',
   tsTip: (a,c,d) => `<b>${bj(a)}</b> + 1 h<br>${c} comments · ${d} danmaku`,
@@ -322,6 +322,7 @@ spark_multi.py (Structured Streaming, 1 s trigger)
     'Danmaku come from a sampled archive (median coverage about 28% of displayed danmaku, lower for popular videos). They count towards heat only; the model uses comments only.',
     'Replay set: videos with archived comments and danmaku, published 2020-01-08 to 2020-02-20, with at least 20 events in the window. Rankings compare videos within this set only.',
     'Delivery delays, duplicates and corrupted records are simulated. User IDs are hashed and no usernames are shown. Titles and comments stay in the original Chinese.'],
+  publicNote: 'Public build: no comment or danmaku text and no uploader names are included; only counts, charts, titles and keywords.',
  },
  zh: {
   title: 'B站热度雷达', tabRadar: '雷达', tabSystem: '系统',
@@ -344,7 +345,7 @@ spark_multi.py (Structured Streaming, 1 s trigger)
   thVideo: '视频', thHeat: '热度', thDelta: '名次', thP: '概率', thTrend: '走势',
   newRank: '新', lateT: '后进入', rankNone: '雷达上还没有视频。', predNone: '还没有视频被打分（发布满 1 小时后第一次打分）。',
   hit: '✓ 火了', miss: '✗ 没火', hitTip: c => `已验证：72 小时 ${c} 条评论`,
-  dMeta: v => `${esc(v.author)} · ${esc(v.category)} · 发布于 ${bj(v.pub)}`,
+  dMeta: v => `${v.author ? esc(v.author) + ' · ' : ''}${esc(v.category)} · 发布于 ${bj(v.pub)}`,
   notYet: '还没进入追踪：它的事件还没有到达。',
   secTs: '每小时互动', secP: '会火概率', comments: '评论', danmaku: '弹幕',
   tsTip: (a,c,d) => `<b>${bj(a)}</b> 起 1 小时<br>评论 ${c} · 弹幕 ${d}`,
@@ -378,6 +379,7 @@ spark_multi.py (Structured Streaming, 1 s trigger)
     '弹幕来自抽样存档（中位覆盖约为平台显示弹幕数的 28%，越火越低），只计入热度；模型只用评论。',
     '回放集合：有评论和弹幕存档、2020-01-08 至 2020-02-20 发布、窗口内至少 20 条事件的视频。榜单只在这个集合内比较。',
     '投递延迟、重复和损坏记录是模拟的。用户 ID 已哈希，不显示用户名。标题和评论保持中文原文。'],
+  publicNote: '公开版：不含任何评论和弹幕正文，也不含 UP 主名字；只保留计数、图表、标题和关键词。',
  },
 };
 I18N.zh.flowOff = I18N.en.flowOff; I18N.zh.flowLive = I18N.en.flowLive;
@@ -425,7 +427,7 @@ function applyStatic(){
   $('coef').innerHTML = `<div class="sec">${L().mCoef}</div><div class="coef">` +
     MH['2'].coef.map(c => `<span>${esc(c.name)}</span><span>${c.b >= 0 ? '+' : '−'}${Math.abs(c.b).toFixed(2)}</span>`).join('') + '</div>' +
     `<p class="note" id="mStream" style="margin:8px 0 0"></p>`;
-  $('foot').innerHTML = L().foot.map(s => `<li>${esc(s)}</li>`).join('');
+  $('foot').innerHTML = (DATA.public ? [...L().foot, L().publicNote] : L().foot).map(s => `<li>${esc(s)}</li>`).join('');
 }
 document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
   LANG = b.dataset.l; store.set('radarMultiLang', LANG); applyStatic(); if (view) render(view); });
