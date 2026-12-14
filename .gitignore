@@ -3,6 +3,9 @@ data/
 cache/
 live/
 replay_demo.html
+radar_multi.html
+recordings/
+docs/
 *.parquet
 *.duckdb
 *.csv
