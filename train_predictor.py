@@ -24,8 +24,9 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+from paths import CACHE, DATA  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "cache"
 TOP_SHARE = 0.10
 L2 = 1.0
 N_CATS = 6
@@ -93,10 +94,10 @@ def standardize(Xtr, *others):
 
 
 def main():
-    videos = json.loads((CACHE / "videos.json").read_text(encoding="utf-8"))
+    videos = json.loads((DATA / "videos.json").read_text(encoding="utf-8"))
     horizons = videos["horizons_h"]
     lookback = videos["t0"] - videos["lookback_days"] * 86400
-    df = duckdb.sql(f"select * from '{CACHE / 'train_features.parquet'}'").df()
+    df = duckdb.sql(f"select * from '{DATA / 'train_features.parquet'}'").df()
     train, test = df[df.pub < lookback], df[df.pub >= videos["t1"]]
     thr = float(np.quantile(train.c_72h, 1 - TOP_SHARE))
     cats = list(train.category.value_counts().index[:N_CATS])
@@ -138,6 +139,7 @@ def main():
             "test": metrics(p_te, yte, cut), "test_volume_only": metrics(q_te, yte, cut0),
             "train_auc": round(auc(p_tr, ytr), 3), "topk_precision": topk(p_te), "topk_precision_volume_only": topk(q_te),
             "topk": k, "calibration": calib}
+    CACHE.mkdir(exist_ok=True)
     (CACHE / "model.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"train {out['n_train']} (pos {out['pos_rate_train']}), test {out['n_test']} (pos {out['pos_rate_test']}), "
           f"label c72 >= {thr:.0f}")

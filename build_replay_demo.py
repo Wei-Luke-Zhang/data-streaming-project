@@ -14,22 +14,28 @@ import duckdb
 
 from replay_engine import EngineConfig, Event, hash_id, run, simulate_arrivals
 
-_ENV = Path(__file__).resolve().parent / ".env"  # local settings, see .env.example
-if _ENV.exists():
-    for _line in _ENV.read_text().splitlines():
-        if "=" in _line and not _line.lstrip().startswith("#"):
-            _k, _v = _line.split("=", 1)
-            os.environ.setdefault(_k.strip(), _v.strip().strip("\"'"))
-DATA = Path(os.environ.get("BILI_DATA_DIR", Path(__file__).resolve().parent / "data"))
-CRAWL = DATA / "audience_migration_crawl/20260718"
-MASTER = DATA / "analysis_ready/ugc_canonical_v2_20261104_r12/profile_video_master_v2.parquet"
-HERE = Path(__file__).resolve().parent
+from paths import CRAWL, HERE, MASTER, SINGLE  # noqa: E402  (shared data folder, see paths.py)
 HORIZON_S = 72 * 3600
 
 
 def load(bvid: str):
-    sub = bvid[-2:].lower()
+    """meta tuple, comment rows, danmaku rows for one video.
+
+    Reads the shared export data/single_video/<bvid>/ (made by prepare_single.py, user IDs already
+    hashed); falls back to the full crawl when BILI_DATA_DIR is set and the export is missing.
+    """
     con = duckdb.connect()
+    d = SINGLE / bvid
+    if (d / "meta.json").exists():
+        import datetime as dt
+        m = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        meta = (m["title"], m["author"], dt.datetime.fromisoformat(m["published_at"]), m["duration"],
+                m["category"], m["play"], m["danmaku_total"])
+        comments = con.execute(f"select rpid, ctime, message, commenter from '{d / 'comments.parquet'}'").fetchall()
+        danmaku = con.execute(f"select danmaku_id, ctime, content, progress_ms, sender from '{d / 'danmaku.parquet'}'").fetchall()
+        return meta, comments, danmaku
+    if CRAWL is None:
+        raise SystemExit(f"no export at {d} and BILI_DATA_DIR is not set")
     meta = con.execute(
         f"select title, legacy_profile_author, published_at, duration_seconds, profile_category, "
         f"profile_play, profile_danmaku from '{MASTER}' where bvid = ?", [bvid]

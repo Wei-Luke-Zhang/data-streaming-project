@@ -39,7 +39,7 @@ spark_job.py ◄──────────┘
 ### Multi-video radar
 
 ```
-prepare_multi.py   batch layer: stream set, history of late entrants, training table → cache/
+prepare_multi.py   batch layer: stream set, history of late entrants, training table → ../data/
 train_predictor.py logistic regression (time split) → cache/model.json
 producer_multi.py ──► Kafka bili.multi.comments / bili.multi.danmaku (key = bvid) ──► spark_multi.py
   ├─ query "dlq":     validation → bili.multi.dead_letter
@@ -58,7 +58,22 @@ multi_offline.py   same MultiRadar with a pure-Python micro-batcher → radar_mu
 
 ## Data
 
-The comments and danmaku come from a private research crawl. They are **not included in this repository**. Commenter IDs are hashed before they enter Kafka and usernames are never shown. Point `BILI_DATA_DIR` at the folder that holds the crawl.
+The comments and danmaku come from a private research crawl. They are **not included in this repository** and must never be committed. Commenter and danmaku sender IDs are hashed (`replay_engine.hash_id`) and usernames are never shown.
+
+The project is shared as one folder; each partner keeps their own clone of the repository next to the shared data:
+
+```
+Data Streaming Project/
+├── data/                       shared inputs (not in git)
+│   ├── stream_events.parquet   comments + danmaku of the 95 replay videos, 2020-02-07 to 02-20
+│   ├── train_features.parquet  early features and 72 h label of 3,244 other videos (predictor training)
+│   ├── videos.json             metadata of the replay videos
+│   └── single_video/<BVID>/    one video for the single-video demo (meta.json, comments, danmaku)
+├── code-wei/                   clone on branch wei
+└── code-<partner>/             clone on the partner's branch
+```
+
+`paths.py` finds the data folder (`../data` by default; set `PROJECT_DATA_DIR` in `.env` to use another one). Only the data owner can rebuild `data/` from the full crawl, by setting `BILI_DATA_DIR` and running `prepare_multi.py` and `prepare_single.py`. Everyone else uses the files as they are.
 
 ## Setup
 
@@ -67,7 +82,17 @@ The comments and danmaku come from a private research crawl. They are **not incl
    ```bash
    python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and set `BILI_DATA_DIR`, `PY` and `JAVA_HOME`.
+3. Copy `.env.example` to `.env` and set `PY` and `JAVA_HOME`. Leave `BILI_DATA_DIR` empty unless you hold the full crawl.
+
+Partner setup, inside the shared folder:
+
+```bash
+cd "Data Streaming Project"
+git clone https://github.com/Wei-Luke-Zhang/data-streaming-project.git code-<name>
+cd code-<name> && git switch -c <name>
+```
+
+Work and commit on your own branch only; `main` receives the final version. Do not edit inside another partner's code folder.
 4. The Spark Kafka connector is downloaded from Maven on the first run.
 
 ## Run
@@ -88,7 +113,7 @@ python3 build_replay_demo.py BV15Z4y15751
 
 Then open `replay_demo.html`.
 
-Multi-video radar, live (builds the batch layer on the first run):
+Multi-video radar, live (trains the predictor on the first run):
 
 ```bash
 ./run_multi.sh 2400
@@ -99,7 +124,7 @@ Then open `http://127.0.0.1:8766/radar_multi.html?live`. The multi-video radar u
 Multi-video radar, offline:
 
 ```bash
-python3 prepare_multi.py && python3 train_predictor.py && python3 multi_offline.py
+python3 train_predictor.py && python3 multi_offline.py
 ```
 
 Then open `radar_multi.html` through a local server (`python3 -m http.server 8765`); the file is too large for some viewers to open directly.

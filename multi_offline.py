@@ -17,7 +17,8 @@ from types import SimpleNamespace
 
 import duckdb
 
-from multi_core import CACHE, MultiRadar, load_inputs
+from multi_core import MultiRadar, load_inputs
+from paths import DATA
 from replay_engine import Event, simulate_arrivals
 
 HERE = Path(__file__).resolve().parent
@@ -30,7 +31,7 @@ ROW_DROP = ("title", "cat", "late")  # looked up client-side from DATA.videos
 
 def stream():
     """The exact sequence the producer sends: (arrival, record, is_bad)."""
-    rows = duckdb.sql(f"select * from '{CACHE / 'stream_events.parquet'}' order by event_time, eid").fetchall()
+    rows = duckdb.sql(f"select * from '{DATA / 'stream_events.parquet'}' order by event_time, eid").fetchall()
     bv = {}
     events = []
     reply = {}

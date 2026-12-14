@@ -1,6 +1,6 @@
 """Batch layer for the multi-video radar.
 
-Reads the coauthored crawl (BILI_DATA_DIR, see .env.example) and writes local-only files to cache/:
+Reads the coauthored crawl (BILI_DATA_DIR, see .env.example) and writes the shared input files to the data folder (paths.DATA):
   videos.json          stream set: metadata + "new" vs "late entrant" + batch baseline
   stream_events.parquet comments and danmaku of the stream set inside the replay window
   train_features.parquet early features + 72 h label for every other video (predictor training)
@@ -20,11 +20,11 @@ from pathlib import Path
 
 import duckdb
 
-from build_replay_demo import CRAWL, MASTER  # data folder comes from BILI_DATA_DIR in .env
+from paths import CRAWL, MASTER  # full crawl from BILI_DATA_DIR in .env
+from paths import DATA as CACHE  # outputs are the shared inputs in ../data
 from replay_engine import hash_id
 
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "cache"
 
 CST = dt.timezone(dt.timedelta(hours=8))
 T0 = int(dt.datetime(2020, 2, 7, tzinfo=CST).timestamp())

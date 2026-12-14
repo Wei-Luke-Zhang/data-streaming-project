@@ -11,7 +11,7 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 PORT=8766  # the one-video demo uses 8765
 
 # batch layer (once): stream set, baselines, training data, model, offline page
-[ -f cache/videos.json ] || "$PY" prepare_multi.py
+"$PY" -c "import sys, paths; f = paths.DATA / 'videos.json'; f.exists() or sys.exit(f'missing {f}: shared data folder not found')"
 [ -f cache/model.json ] || "$PY" train_predictor.py
 [ -f radar_multi.html ] || "$PY" multi_offline.py
 

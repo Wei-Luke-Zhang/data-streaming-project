@@ -18,8 +18,9 @@ from pathlib import Path
 from replay_engine import tokens
 from train_predictor import score
 
+from paths import CACHE, DATA  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "cache"
 
 WINDOW_S = 600
 W_COMMENT, W_DANMAKU = 2, 1  # a comment costs more effort than a danmaku
@@ -49,7 +50,7 @@ def topic_tokens(text: str) -> set[str]:
 
 
 def load_inputs():
-    videos = json.loads((CACHE / "videos.json").read_text(encoding="utf-8"))
+    videos = json.loads((DATA / "videos.json").read_text(encoding="utf-8"))
     model = json.loads((CACHE / "model.json").read_text(encoding="utf-8"))
     return videos, model
 
