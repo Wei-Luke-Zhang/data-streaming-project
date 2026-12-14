@@ -263,7 +263,7 @@ class MultiRadar:
             z = (n - base) / math.sqrt(base + 1)
             if z >= TOPIC_MIN_Z:
                 out.append({"tok": tok, "n": n, "base": round(base, 2), "z": round(z, 1),
-                            "videos": sorted(vids[tok], key=lambda b: -self.v[b].rt_heat(t))[:5],
+                            "videos": sorted(vids[tok], key=lambda b: (-self.v[b].rt_heat(t), b))[:5],
                             "n_videos": len(vids[tok])})
         out.sort(key=lambda x: (-x["z"], x["tok"]))
         return out[:10]
@@ -316,6 +316,6 @@ class MultiRadar:
                 "late": v.late, "entered": int(v.entered), "duration": m["duration"], "t": int(t),
                 "c": v.c, "d": v.d, "base_c": m["base_c"], "base_d": m["base_d"], "senders": len(v.senders),
                 "rt_heat": round(v.rt_heat(t), 1), "total_heat": v.total_heat(), "series": series,
-                "highlight": v.highlight, "keywords": Counter(w for _, w in v.recent).most_common(8),
+                "highlight": v.highlight, "keywords": sorted(Counter(w for _, w in v.recent).items(), key=lambda x: (-x[1], x[0]))[:8],
                 "ticker": list(v.ticker)[::-1], "p": v.pscore, "flag": v.flag,
                 "scores": v.scores, "outcome": v.outcome, "final_windows": len(v.final_w)}
