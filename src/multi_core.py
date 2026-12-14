@@ -2,7 +2,7 @@
 
 Used by both engines so they compute the same thing:
   spark_multi.py   Kafka -> Spark (validation, DLQ, watermark, dedupe) -> MultiRadar.update per micro-batch
-  multi_offline.py pure-Python micro-batcher            -> MultiRadar.update per micro-batch
+  page_multi.py pure-Python micro-batcher            -> MultiRadar.update per micro-batch
 
 MultiRadar keeps, per video: 10-min windows, stream totals + batch baseline, early features,
 prediction and outcome; and, across videos: rankings, rank history, rising topics, entrant feed.

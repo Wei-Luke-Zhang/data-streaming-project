@@ -4,7 +4,7 @@ Events are sent in simulated-arrival order (event time + random delivery delay,
 with ~1% duplicates and a few malformed records), compressed by --speed.
 
 Usage:
-  python producer.py --bvid BV15Z4y15751 --speed 600 --hours 72
+  python src/producer_single.py --bvid BV15Z4y15751 --speed 600 --hours 72
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import time
 
 from kafka import KafkaProducer
 
-from build_replay_demo import load
+from page_single import load
 from replay_engine import Event, hash_id, simulate_arrivals
 
 TOPIC = {"comment": "bili.comments", "danmaku": "bili.danmaku"}

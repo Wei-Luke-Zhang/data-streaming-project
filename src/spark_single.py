@@ -4,13 +4,13 @@ Kafka (bili.comments, bili.danmaku)
   -> from_json + J1 validation  -> invalid rows to bili.dead_letter (query "dlq")
   -> withWatermark(15 min) + dropDuplicatesWithinWatermark(eid)      (query "radar")
   -> foreachBatch: 10-min event-time windows, highlight bins, keywords,
-     J2 rising/cooling alerts -> live/state.json (polled by replay_demo.html?live)
+     J2 rising/cooling alerts -> out/live/state.json (polled by replay_demo.html?live)
 
 Late and duplicate counts come from Spark's own progress metrics
 (numRowsDroppedByWatermark, numDroppedDuplicateRows), not from our code.
 
 Usage:
-  python spark_job.py   (needs Java 17; set JAVA_HOME, see .env.example)
+  python src/spark_single.py   (needs Java 17; set JAVA_HOME, see .env.example)
 """
 from __future__ import annotations
 
@@ -32,10 +32,11 @@ from pyspark.sql import SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 from pyspark.sql import types as T  # noqa: E402
 
+from paths import LIVE  # noqa: E402
 from replay_engine import EngineConfig, tokens  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "live" / "state.json"
+OUT = LIVE / "state.json"
 PKG = "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.10"
 CFG = EngineConfig()
 

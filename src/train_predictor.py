@@ -13,7 +13,7 @@ published after the replay window; stream videos are in neither set. The label u
 comments only: the danmaku archive is truncated more for popular videos, so danmaku
 enter only as a (biased) feature, never as the label.
 
-Writes cache/model.json. Usage: ~/.venvs/psl-streaming/bin/python train_predictor.py
+Writes out/cache/model.json. Usage: python src/train_predictor.py
 """
 from __future__ import annotations
 

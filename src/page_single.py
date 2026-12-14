@@ -1,7 +1,7 @@
 """Build a local replay demo page for one video (first 72 h after publish).
 
-Usage: python3 build_replay_demo.py [BVID]
-Output: replay_demo.html next to this script (local only; contains comment text).
+Usage: python3 src/page_single.py [BVID]
+Output: out/replay_demo.html (local only; contains comment text).
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import duckdb
 
 from replay_engine import EngineConfig, Event, hash_id, run, simulate_arrivals
 
-from paths import CRAWL, HERE, MASTER, SINGLE  # noqa: E402  (shared data folder, see paths.py)
+from paths import CRAWL, MASTER, OUT, SINGLE, WEB  # noqa: E402  (shared data folder, see paths.py)
 HORIZON_S = 72 * 3600
 
 
@@ -78,9 +78,10 @@ def main(bvid: str = "BV15Z4y15751"):
                 "hot": cfg.hot_threshold, "cool": cfg.cool_threshold},
         "snaps": snaps, "alerts": alerts,
     }
-    html = (HERE / "replay_template.html").read_text(encoding="utf-8")
+    html = (WEB / "template_single.html").read_text(encoding="utf-8")
     html = html.replace("/*__DATA__*/null", json.dumps(payload, ensure_ascii=False))
-    out = HERE / "replay_demo.html"
+    OUT.mkdir(exist_ok=True)
+    out = OUT / "replay_demo.html"
     out.write_text(html, encoding="utf-8")
     last = snaps[-1]
     print(f"{out}\nsnapshots={len(snaps)} events_in_72h={n_in_horizon} stream_with_dups={len(stream)}")

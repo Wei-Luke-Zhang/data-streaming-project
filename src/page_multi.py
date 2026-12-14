@@ -5,8 +5,8 @@ corrupted records (dead-lettered), Spark-style watermark (max event time - 15 mi
 below it are dropped) and dedupe on eid. Snapshots every simulated hour are embedded in
 radar_multi.html, which also works in live mode (radar_multi.html?live).
 
-Usage: ~/.venvs/psl-streaming/bin/python multi_offline.py
-Output: radar_multi.html (local only; contains comment text).
+Usage: python src/page_multi.py
+Output: out/radar_multi.html (local only; contains comment text).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import duckdb
 
 from multi_core import MultiRadar, load_inputs
-from paths import DATA
+from paths import DATA, OUT, WEB
 from replay_engine import Event, simulate_arrivals
 
 HERE = Path(__file__).resolve().parent
@@ -116,8 +116,9 @@ def main():
                       "horizons": {h: {k: m[k] for k in ("h", "cut", "coef", "test", "test_volume_only", "topk",
                                                          "topk_precision", "topk_precision_volume_only", "calibration")}
                                    for h, m in model["horizons"].items()}}}
-    html = (HERE / "radar_multi_template.html").read_text(encoding="utf-8")
-    out = HERE / "radar_multi.html"
+    html = (WEB / "template_multi.html").read_text(encoding="utf-8")
+    OUT.mkdir(exist_ok=True)
+    out = OUT / "radar_multi.html"
     out.write_text(html.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":"))),
                    encoding="utf-8")
     last = snaps[-1]

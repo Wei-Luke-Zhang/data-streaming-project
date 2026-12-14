@@ -12,7 +12,7 @@ import sys
 
 import duckdb
 
-from build_replay_demo import load
+from page_single import load
 from paths import CRAWL, SINGLE
 from replay_engine import hash_id
 

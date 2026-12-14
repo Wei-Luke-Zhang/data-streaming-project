@@ -9,7 +9,7 @@ Replay window: 14 days from 2020-02-07 00:00 (Beijing). Videos published inside 
 are "new"; videos published in the 30 days before it are "late entrants" whose history
 before the window comes from this batch layer (baseline), not from the stream.
 
-Usage: ~/.venvs/psl-streaming/bin/python prepare_multi.py
+Usage: python src/prepare_multi.py
 """
 from __future__ import annotations
 

@@ -1,10 +1,6 @@
 # Data and anything derived from it (private; never commit)
 data/
-cache/
-live/
-replay_demo.html
-radar_multi.html
-recordings/
+out/
 docs/
 *.parquet
 *.duckdb

@@ -6,10 +6,10 @@ Kafka (bili.multi.comments, bili.multi.danmaku; key = bvid)
        -> query "radar":   foreachBatch: MultiRadar (rankings, predictions, rising topics; provisional counts)
        -> query "windows": groupBy(window(ts, 10 min), bvid) in append mode: Spark finalizes each window once
                            the watermark passes its end; MultiRadar replaces the provisional counts with these
-  -> live/multi/state.json + live/multi/v/<bvid>.json  (polled by radar_multi.html?live)
+  -> out/live/multi/state.json + out/live/multi/v/<bvid>.json  (polled by radar_multi.html?live)
 
 Late, duplicate and state-size numbers come from Spark's StreamingQueryProgress.
-Usage: ~/.venvs/psl-streaming/bin/python spark_multi.py
+Usage: python src/spark_multi.py
 """
 from __future__ import annotations
 
@@ -30,11 +30,12 @@ from pyspark.sql import functions as F  # noqa: E402
 from pyspark.sql import types as T  # noqa: E402
 
 from multi_core import MultiRadar  # noqa: E402
-from spark_job import PKG, SCHEMA  # noqa: E402
+from paths import LIVE  # noqa: E402
+from spark_single import PKG, SCHEMA  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 MSCHEMA = T.StructType(SCHEMA.fields + [T.StructField("reply", T.BooleanType())])
-OUT = HERE / "live" / "multi"
+OUT = LIVE / "multi"
 
 
 def write_json(path: Path, obj):
