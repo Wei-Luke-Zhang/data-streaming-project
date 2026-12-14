@@ -11,7 +11,12 @@ Bilibili creators and viewers only see a video's totals after the fact. This pro
 - top keywords of the last hour;
 - rising and cooling alerts.
 
-Work in progress: multiple videos, real-time and all-time rankings, and an ML model that predicts which videos and topics will take off.
+A second dashboard (`radar_multi.html`) tracks many videos at once:
+
+- videos enter the radar on their first event: new uploads, and older videos that are picked up midway (their history comes from the batch layer);
+- a real-time heat ranking (decayed, last 3 hours) and a total heat ranking (since publish);
+- an early-hit predictor that re-scores each video at 1, 2 and 6 hours after publish;
+- rising topics: keyword bursts across videos.
 
 ## Architecture
 
@@ -30,6 +35,26 @@ spark_job.py ◄──────────┘
 - `SPEED` is simulated seconds per real second (default 600, so 72 hours take about 7 minutes).
 - Late, duplicate and state-size numbers on the page come from Spark's `StreamingQueryProgress`.
 - The page has a 中文 / EN toggle.
+
+### Multi-video radar
+
+```
+prepare_multi.py   batch layer: stream set, history of late entrants, training table → cache/
+train_predictor.py logistic regression (time split) → cache/model.json
+producer_multi.py ──► Kafka bili.multi.comments / bili.multi.danmaku (key = bvid) ──► spark_multi.py
+  ├─ query "dlq":     validation → bili.multi.dead_letter
+  ├─ query "radar":   watermark + dedupe → foreachBatch → multi_core.MultiRadar (provisional counts,
+  │                   rankings, predictions at 1 h / 2 h / 6 h, rising topics)
+  └─ query "windows": watermark + dedupe → groupBy(window(ts, 10 min), bvid), append mode
+                      → final counts of closed windows replace the provisional ones
+                    → live/multi/state.json + live/multi/v/<bvid>.json ◄── radar_multi.html?live
+multi_offline.py   same MultiRadar with a pure-Python micro-batcher → radar_multi.html
+```
+
+- Replay window: 14 days from 2020-02-07 (Beijing time); 95 videos (78 new, 17 late entrants).
+- Heat = 2 × comments + 1 × danmaku. Real-time heat decays with a 30-minute half-life.
+- The predictor re-scores each video at 1 h, 2 h and 6 h after publish. Its label uses comments only, because the danmaku archive is truncated more for popular videos; `cache/model.json` compares it with a volume-only model.
+- Rising topics: mentions in the last 3 hours against the previous 24 hours, z = (now − base) / √(base + 1).
 
 ## Data
 
@@ -62,5 +87,21 @@ python3 build_replay_demo.py BV15Z4y15751
 ```
 
 Then open `replay_demo.html`.
+
+Multi-video radar, live (builds the batch layer on the first run):
+
+```bash
+./run_multi.sh 2400
+```
+
+Then open `http://127.0.0.1:8766/radar_multi.html?live`. The multi-video radar uses its own topics and port, so it can run next to `run_live.sh`. `SPEED` 2400 replays 14 days in about 8.5 minutes.
+
+Multi-video radar, offline:
+
+```bash
+python3 prepare_multi.py && python3 train_predictor.py && python3 multi_offline.py
+```
+
+Then open `radar_multi.html` through a local server (`python3 -m http.server 8765`); the file is too large for some viewers to open directly.
 
 Stop Kafka with `docker compose down`.
