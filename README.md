@@ -91,11 +91,12 @@ Data Streaming Project/
 │   ├── stream_events.parquet   comments + danmaku of the 95 replay videos, 2020-02-07 to 02-20
 │   ├── train_features.parquet  early features and 72 h label of 3,244 other videos (predictor training)
 │   ├── videos.json             metadata of the replay videos
-│   └── single_video/<BVID>/    one video for the single-video demo (meta.json, comments, danmaku)
+│   ├── single_video/<BVID>/    one video for the single-video demo (meta.json, comments, danmaku)
+│   └── music/                  984 music-zone videos with all their comments and danmaku (see music/README.md)
 └── code/                       this repository (one shared checkout)
 ```
 
-`src/paths.py` finds the data folder (`../data` by default; set `PROJECT_DATA_DIR` in `.env` to use another one). Only the data owner can rebuild `data/` from the full crawl, by setting `BILI_DATA_DIR` and running `src/prepare_multi.py` and `src/prepare_single.py`. Everyone else uses the files as they are.
+`src/paths.py` finds the data folder (`../data` by default; set `PROJECT_DATA_DIR` in `.env` to use another one). Only the data owner can rebuild `data/` from the full crawl, by setting `BILI_DATA_DIR` and running `src/prepare_multi.py`, `src/prepare_single.py` and `src/prepare_music.py`. Everyone else uses the files as they are.
 
 ## Setup
 
