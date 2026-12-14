@@ -220,7 +220,9 @@ class MultiRadar:
         # rank history once per window
         if self._last_rank_t is None or t - self._last_rank_t >= WINDOW_S:
             self._last_rank_t = t
-            self.rank_hist.append((t, {b: i for i, (b, _) in enumerate(self._rt_order(t))}))
+            tot = sorted(self.v.values(), key=lambda v: (-v.total_heat(), v.bvid))
+            self.rank_hist.append((t, {b: i for i, (b, _) in enumerate(self._rt_order(t))},
+                                   {v.bvid: i for i, v in enumerate(tot)}))
             while self.rank_hist and self.rank_hist[0][0] < t - RANK_LAG_S - 2 * WINDOW_S:
                 self.rank_hist.popleft()
         for v in self.v.values():
@@ -269,7 +271,7 @@ class MultiRadar:
     def snapshot(self, status="running"):
         t = self.sim_now
         order = self._rt_order(t)
-        past = next((r for tt, r in reversed(self.rank_hist) if tt <= t - RANK_LAG_S), None)
+        past, past_tot = next(((r, rt_) for tt, r, rt_ in reversed(self.rank_hist) if tt <= t - RANK_LAG_S), (None, None))
         rt = []
         for i, (b, h) in enumerate(order[:TOP_N]):
             row = self._row(self.v[b], t)
@@ -277,12 +279,14 @@ class MultiRadar:
                        delta=None if past is None or b not in past else past[b] - i)
             rt.append(row)
         tot = sorted(self.v.values(), key=lambda v: (-v.total_heat(), v.bvid))[:TOP_N]
-        total = [dict(self._row(v, t), rank=i + 1, heat=v.total_heat(), base=W_COMMENT * v.meta["base_c"] + W_DANMAKU * v.meta["base_d"])
+        total = [dict(self._row(v, t), rank=i + 1, heat=v.total_heat(), base=W_COMMENT * v.meta["base_c"] + W_DANMAKU * v.meta["base_d"],
+                      delta=None if past_tot is None or v.bvid not in past_tot else past_tot[v.bvid] - i)
                  for i, v in enumerate(tot)]
         scored = [v for v in self.v.values() if v.pscore is not None]
         scored.sort(key=lambda v: (-v.pscore, v.bvid))
         pred = [dict(self._row(v, t), p=round(v.pscore, 3), flag=v.flag, src=v.scores[-1]["src"],
-                     traj=[[x["h"], x["p"]] for x in v.scores], outcome=v.outcome) for v in scored[:TOP_N]]
+                     traj=[[x["h"], x["p"]] for x in v.scores], outcome=v.outcome)
+                for v in sorted(scored, key=lambda v: v.outcome is not None)[:TOP_N]]  # open predictions first
         done = [v for v in scored if v.outcome is not None]
         flagged_done = [v for v in done if v.flag]
         return {
