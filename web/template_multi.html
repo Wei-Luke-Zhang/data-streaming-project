@@ -1,172 +1,228 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bilibili heat radar · many videos</title>
+<title>Bilibili Heat Radar</title>
 <style>
 :root{
   --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
   --grid:#e1e0d9; --axis:#c3c2b7; --s1:#2a78d6; --s2:#eb6834;
   --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
-  --seq1:#cde2fb; --seq9:#104281; --sel:#eef4fc;
+  --sel:#eef4fc;
 }
 @media (prefers-color-scheme: dark){
   :root{ --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
-    --grid:#2c2c2a; --axis:#383835; --s1:#3987e5; --s2:#d95926; --seq1:#184f95; --seq9:#cde2fb; --sel:#16263a; }
+    --grid:#2c2c2a; --axis:#383835; --s1:#3987e5; --s2:#d95926; --sel:#16263a; }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);
   font-family:"Times New Roman","Songti SC","SimSun",serif;font-size:15px;line-height:1.45}
-.wrap{max-width:1320px;margin:0 auto;padding:20px 24px 40px}
-.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
-h1{font-size:21px;margin:0 0 4px;font-weight:700}
-.sub{color:var(--ink2);font-size:14px}
-.badge{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--axis);color:var(--ink2);margin-top:6px}
+.wrap{max-width:1320px;margin:0 auto;padding:16px 24px 40px}
+.zh{margin-left:.4em;color:var(--muted);font-size:.85em;font-weight:400}
+button .zh,.on .zh,.tag .zh{color:inherit;opacity:.75}
+
+/* header */
+.head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:21px;margin:0;font-weight:700;white-space:nowrap}
+.badge{font-size:12px;padding:1px 9px;border-radius:999px;border:1px solid var(--axis);color:var(--ink2);white-space:nowrap}
 .badge.live{border-color:var(--crit);color:var(--crit)}
-.badge.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--crit);margin-right:6px;vertical-align:1px}
-.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 16px;
-  padding:10px 14px;background:var(--surface);border:1px solid var(--grid);border-radius:8px;position:sticky;top:0;z-index:5}
-button,select{font:inherit;padding:4px 12px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}
-button.primary{background:var(--s1);border-color:var(--s1);color:#fff;min-width:80px}
-.seg{display:inline-flex;flex:none;align-self:flex-start}
+.badge.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--crit);margin-right:5px;vertical-align:1px}
+.views{display:inline-flex;gap:2px;margin-left:8px}
+.views button{border:0;background:none;padding:6px 12px;font-size:15px;border-bottom:2px solid transparent;border-radius:0;color:var(--ink2)}
+.views button.on{color:var(--ink);border-bottom-color:var(--s1);font-weight:700}
+.sp{flex:1}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+button,select{font:inherit;padding:4px 12px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.primary{background:var(--s1);border-color:var(--s1);color:#fff;min-width:76px}
+.seg{display:inline-flex;flex:none}
 .seg button{border-radius:0;margin-left:-1px;font-size:13px;padding:3px 10px}
 .seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
 .seg button.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.en{margin-left:.45em;color:var(--muted);font-size:.88em;font-weight:400}
-button.primary .en,.tag .en{color:inherit;opacity:.85}
-h2 .en,.note .en,.tile .k .en,.sub .en,#explain .en,.foot .en,#wait .en,.clock .en,.pipe .en,th .en,.stat .en{display:block;margin-left:0}
-input[type=range]{flex:1;min-width:200px}
-.off-only{} body.live .off-only{display:none}
-.clock{font-variant-numeric:tabular-nums;font-size:16px}
-.clock b{font-size:18px}
-.card{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:14px 16px;min-width:0}
-.card h2{font-size:15px;margin:0 0 6px;font-weight:700}
-.note{color:var(--muted);font-size:13px;margin-bottom:6px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
-.tile{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:10px 14px}
-.tile .k{color:var(--ink2);font-size:13px}
-.tile .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
-.tile .d{color:var(--muted);font-size:12px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px}
-.detail{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;margin-top:16px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-weight:400;color:var(--muted);font-size:12px;text-align:left;padding:2px 4px;border-bottom:1px solid var(--axis)}
-td{padding:4px;border-bottom:1px solid var(--grid);vertical-align:middle}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-tr.pick{cursor:pointer} tr.pick:hover td{background:var(--sel)} tr.on td{background:var(--sel)}
-.ttl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ttlcell{max-width:0;width:100%}
+
+/* controls */
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 14px;
+  padding:8px 14px;background:var(--surface);border:1px solid var(--grid);border-radius:8px;position:sticky;top:0;z-index:5}
+input[type=range]{flex:1;min-width:160px}
+body.live .off-only{display:none}
+.clock{font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock b{font-size:16px}
+.wait{padding:10px 14px;border:1px dashed var(--axis);border-radius:8px;margin-bottom:12px;color:var(--ink2);display:none}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:12px 16px;min-width:0}
+.card h2{font-size:16px;margin:0 0 8px;font-weight:700;white-space:nowrap}
+.note{color:var(--muted);font-size:13px}
 .small{color:var(--muted);font-size:12px}
-.tag{display:inline-block;font-size:11px;padding:0 5px;border-radius:4px;border:1px solid var(--axis);color:var(--ink2);margin-right:4px;line-height:16px;white-space:nowrap}
+.info{display:inline-block;width:16px;height:16px;line-height:15px;text-align:center;font-size:11px;border:1px solid var(--axis);
+  border-radius:50%;color:var(--muted);cursor:help;margin-left:6px;vertical-align:2px;font-weight:400;font-style:normal}
+.info:hover,.info:focus{border-color:var(--s1);color:var(--s1);outline:none}
+
+/* KPI tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:8px 14px}
+.tile .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile .k{color:var(--ink2);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* main row */
+.main{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px;align-items:start}
+.side{position:sticky;top:64px;max-height:calc(100vh - 72px);overflow:auto}
+.rtabs{display:flex;gap:4px;margin:-2px 0 6px;border-bottom:1px solid var(--grid);flex-wrap:wrap}
+.rtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:5px 10px 6px;color:var(--ink2);font-size:14px}
+.rtabs button.on{color:var(--ink);border-bottom-color:var(--s1);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:400;color:var(--muted);font-size:12.5px;text-align:left;padding:4px 6px;border-bottom:1px solid var(--axis);white-space:nowrap}
+td{padding:6px;border-bottom:1px solid var(--grid);vertical-align:middle}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.pick{cursor:pointer} tr.pick:hover td{background:var(--sel)} tr.on td{background:var(--sel)}
+tr.on td:first-child{box-shadow:inset 3px 0 0 var(--s1)}
+.ttlcell{max-width:0;width:100%}
+.ttl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:0 5px;border-radius:4px;border:1px solid var(--axis);color:var(--ink2);margin-left:6px;line-height:16px;white-space:nowrap;vertical-align:1px}
+.tag.late{border-color:var(--s2);color:var(--s2)}
 .tag.new{border-color:var(--s1);color:var(--s1)}
-.delta{font-size:12px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
-.pbar{position:relative;height:10px;background:var(--grid);border-radius:0 4px 4px 0;min-width:70px}
-.pbar i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0}
-.pbar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
-.oc{white-space:nowrap;font-size:13px}
-.nw{white-space:nowrap}
-.topic{padding:6px 0;border-bottom:1px solid var(--grid)}
-.topic .w{font-weight:700;font-size:16px;margin-right:8px}
-.chip{display:inline-block;font-size:12px;padding:0 6px;margin:3px 4px 0 0;border:1px solid var(--grid);border-radius:4px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-.chip:hover{border-color:var(--s1)}
+.hb{display:flex;align-items:center;gap:8px;min-width:150px}
+.hb .bar{position:relative;flex:1;height:10px;background:var(--grid);border-radius:0 4px 4px 0}
+.hb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0}
+.hb .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.hb span{width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.delta{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.delta.up{color:var(--good)} .delta.dn{color:var(--crit)}
+.empty{padding:18px 4px;color:var(--muted)}
+
+/* detail */
+.dtitle{font-weight:700;font-size:16px;line-height:1.3}
+.player{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden;margin:8px 0}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.sec{font-size:14px;font-weight:700;margin:10px 0 4px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.ph{display:grid;grid-template-columns:34px 1fr 44px;gap:4px 8px;align-items:center;font-size:14px}
+.ph .bar{position:relative;height:10px;background:var(--grid);border-radius:0 4px 4px 0}
+.ph .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0}
+.ph .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.ph .p{text-align:right;font-variant-numeric:tabular-nums}
+.headline{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin-top:6px}
+.kv span:nth-child(odd){color:var(--ink2)}
+.kv span:nth-child(even){font-variant-numeric:tabular-nums;text-align:right}
+.ticker{list-style:none;margin:0;padding:0;font-size:13.5px}
+.ticker li{padding:3px 0;border-bottom:1px solid var(--grid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+svg text{font-family:inherit}
+
+/* bottom row */
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;padding:3px 10px;border:1px solid var(--axis);border-radius:999px;cursor:pointer;background:var(--surface);white-space:nowrap}
+.chip:hover,.chip.on{border-color:var(--s1);background:var(--sel)}
+.chip small{color:var(--muted);margin-left:6px;font-size:12px}
+.vlist{margin-top:8px;font-size:14px}
+.vlist div{padding:3px 0;border-bottom:1px solid var(--grid);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vlist div:hover{color:var(--s1)}
 .feed{list-style:none;margin:0;padding:0;font-size:14px}
-.feed li{padding:4px 0;border-bottom:1px solid var(--grid);cursor:pointer}
+.feed li{padding:5px 0;border-bottom:1px solid var(--grid);cursor:pointer;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.feed li:hover{color:var(--s1)}
+.feed .ttl{flex:1;min-width:0}
+.feed .when{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* system view */
+.sys{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;align-items:start}
+.sys .card+.card{margin-top:14px}
 .pipe{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:14px}
 .pipe span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
-.player{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden;margin-top:8px}
-.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin-top:8px}
-.kv span:nth-child(odd){color:var(--ink2)}
-.kv span:nth-child(even){font-variant-numeric:tabular-nums}
-.legend{display:flex;gap:16px;font-size:13px;color:var(--ink2);margin-bottom:4px;flex-wrap:wrap}
-.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
-.kw{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:14px}
-.kw .bar{height:10px;background:var(--s1);border-radius:0 4px 4px 0;opacity:.85}
-.ticker{list-style:none;margin:0;padding:0;font-size:14px}
-.ticker li{padding:4px 0;border-bottom:1px solid var(--grid)}
-svg text{font-family:inherit}
-.tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:6px;
-  padding:6px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:9}
-.foot{margin-top:18px;color:var(--ink2);font-size:13px}
-.foot li{margin-bottom:3px}
-.wait{padding:10px 14px;border:1px dashed var(--axis);border-radius:8px;margin-bottom:12px;color:var(--ink2);display:none}
-.coef{display:grid;grid-template-columns:1fr auto;gap:1px 12px;font-size:13px}
+.flow{font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.5;white-space:pre;overflow:auto;background:var(--page);border:1px solid var(--grid);border-radius:6px;padding:8px 10px;margin:0 0 8px}
+.prose{font-size:14px}
+.prose p{margin:0 0 8px}
+.prose li{margin-bottom:4px}
+.mt td,.mt th{padding:3px 6px}
+.mt tr.vol td{color:var(--ink2)}
+.coef{display:grid;grid-template-columns:1fr auto;gap:1px 12px;font-size:13.5px;margin-top:4px}
 .coef span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
 code{font-family:Menlo,Consolas,monospace;font-size:12.5px}
-@media (max-width:900px){ .row2,.row3,.detail{grid-template-columns:1fr} .tiles{grid-template-columns:repeat(2,1fr)} }
-@media (max-width:640px){ .head{flex-direction:column-reverse} .controls{position:static} .wrap{padding:12px} th:nth-child(3),td:nth-child(3){display:none}
-  #pred th:nth-child(3),#pred td:nth-child(3){display:none} .tile .v{font-size:22px} }
+.tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:6px;max-width:320px;
+  padding:7px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:9}
+[hidden]{display:none!important}
+
+@media (max-width:980px){
+  .main,.sys,.row2{grid-template-columns:1fr}
+  .side{position:static;max-height:none}
+  .left{display:contents} .main .card:first-child{order:0} .side{order:1} .below{order:2;margin-top:0}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:640px){
+  .wrap{padding:10px}
+  .controls{position:static}
+  .hb{min-width:96px} .hb span{width:40px}
+  .tile .v{font-size:22px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head">
-    <div>
-      <h1 id="title"></h1>
-      <div class="sub" id="meta"></div>
-      <span class="badge" id="badge"></span>
-    </div>
-    <span class="seg" id="lang"><button data-l="zh">中文</button><button data-l="bi">中 / EN</button><button data-l="en">EN</button></span>
+    <h1 id="title"></h1>
+    <span class="badge" id="badge"></span>
+    <span class="views" id="views"><button data-v="radar" data-i="tabRadar"></button><button data-v="system" data-i="tabSystem"></button></span>
+    <span class="sp"></span>
+    <span class="seg" id="lang"><button data-l="bi">EN · 中</button><button data-l="en">EN</button><button data-l="zh">中文</button></span>
   </div>
+  <div class="sub" id="meta"></div>
 
   <div class="controls">
     <button class="primary off-only" id="play"></button>
     <button class="off-only" id="reset" data-i="reset"></button>
-    <label class="off-only"><span data-i="speed"></span> <select id="speed">
+    <select class="off-only" id="speed">
       <option value="1000" data-n="1">1</option><option value="333" data-n="3" selected>3</option>
-      <option value="100" data-n="10">10</option><option value="33" data-n="30">30</option></select></label>
+      <option value="100" data-n="10">10</option><option value="33" data-n="30">30</option></select>
     <input type="range" class="off-only" id="slider" min="0" value="0">
     <span class="clock" id="clock"></span>
   </div>
   <div class="wait" id="wait"></div>
 
-  <div class="tiles">
-    <div class="tile"><div class="k" data-i="tV"></div><div class="v" id="tV">0</div><div class="d" id="tVd"></div></div>
-    <div class="tile"><div class="k" data-i="tE"></div><div class="v" id="tE">0</div><div class="d" id="tEd"></div></div>
-    <div class="tile"><div class="k" data-i="tP"></div><div class="v" id="tP">0</div><div class="d" id="tPd"></div></div>
-    <div class="tile"><div class="k" data-i="tT"></div><div class="v" id="tT">0</div><div class="d" id="tTd"></div></div>
-  </div>
-
-  <div class="row2" style="margin-top:0">
-    <div class="card"><h2 data-i="rtH"></h2><div class="note" data-i="rtNote"></div><table id="rt"></table></div>
-    <div class="card"><h2 data-i="totH"></h2><div class="note" data-i="totNote"></div><table id="tot"></table></div>
-  </div>
-
-  <div class="row2">
-    <div class="card"><h2 data-i="prH"></h2><div class="note" id="prNote"></div><table id="pred"></table></div>
-    <div class="card"><h2 data-i="tpH"></h2><div class="note" data-i="tpNote"></div><div id="topics"></div></div>
-  </div>
-
-  <div class="detail" id="detail">
-    <div class="card">
-      <h2 data-i="dtH"></h2>
-      <div id="dTitle" style="font-weight:700"></div>
-      <div class="small" id="dMeta"></div>
-      <div class="player"><iframe id="player" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups"></iframe></div>
-      <div class="kv" id="dKv"></div>
+  <!-- ================= Radar view ================= -->
+  <section id="vRadar">
+    <div class="tiles">
+      <div class="tile"><div class="v" id="tV">0</div><div class="k"><span data-i="tV"></span><i class="info" tabindex="0" data-t="tVi">i</i></div></div>
+      <div class="tile"><div class="v" id="tE">0</div><div class="k"><span data-i="tE"></span><i class="info" tabindex="0" data-t="tEi">i</i></div></div>
+      <div class="tile"><div class="v" id="tP">0</div><div class="k"><span data-i="tP"></span><i class="info" tabindex="0" data-t="tPi">i</i></div></div>
+      <div class="tile"><div class="v" id="tT">0</div><div class="k"><span data-i="tT"></span><i class="info" tabindex="0" data-t="tTi">i</i></div></div>
     </div>
-    <div class="card">
-      <h2 data-i="tsH"></h2>
-      <div class="legend"><span><i style="background:var(--s1)"></i><span data-i="comments"></span></span>
-        <span><i style="background:var(--s2)"></i><span data-i="danmaku"></span></span>
-        <span style="color:var(--muted)" data-i="tsNote"></span></div>
-      <svg id="ts" viewBox="0 0 560 230" width="100%"></svg>
-      <div class="row2" style="margin-top:8px">
-        <div><h2 data-i="kwH" style="font-size:14px"></h2><div class="kw" id="kw"></div></div>
-        <div><h2 data-i="tkH" style="font-size:14px"></h2><ul class="ticker" id="ticker"></ul></div>
+
+    <div class="main">
+      <div class="left">
+      <div class="card">
+        <h2><span data-i="rankH"></span><i class="info" tabindex="0" id="rankInfo" data-t="rtI">i</i></h2>
+        <div class="rtabs" id="rtabs"><button data-r="rt" data-i="tabRt"></button><button data-r="total" data-i="tabTot"></button><button data-r="pred" data-i="tabPred"></button></div>
+        <table id="rank"></table>
+      </div>
+      <div class="row2 below">
+        <div class="card"><h2><span data-i="tpH"></span><i class="info" tabindex="0" data-t="tpI">i</i></h2><div id="topics"></div></div>
+        <div class="card"><h2><span data-i="enH"></span><i class="info" tabindex="0" data-t="enI">i</i></h2><ul class="feed" id="feed"></ul></div>
       </div>
     </div>
-  </div>
 
-  <div class="row3">
-    <div class="card"><h2 data-i="pipeH"></h2><div class="pipe" id="pipe"></div></div>
-    <div class="card"><h2 data-i="enH"></h2><div class="note" data-i="enNote"></div><ul class="feed" id="feed"></ul></div>
-    <div class="card"><h2 data-i="mdH"></h2><div class="note" id="mdNote"></div><div id="coef" style="font-size:13px"></div></div>
-  </div>
-  <div class="card" style="margin-top:16px"><h2 data-i="exH"></h2><div style="font-size:14px" id="explain"></div></div>
-  <ul class="foot" id="foot"></ul>
+      <div class="card side" id="side">
+        <div class="dtitle" id="dTitle"></div>
+        <div class="small" id="dMeta"></div>
+        <div class="player"><iframe id="player" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups"></iframe></div>
+        <div id="dBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= System view ================= -->
+  <section id="vSystem" hidden>
+    <div class="sys">
+      <div>
+        <div class="card"><h2 data-i="pipeH"></h2><div class="pipe" id="pipe"></div></div>
+        <div class="card"><h2 data-i="dataH"></h2><ul class="prose" id="foot" style="padding-left:18px;margin:0"></ul></div>
+      </div>
+      <div>
+        <div class="card"><h2 data-i="archH"></h2><pre class="flow" id="flow"></pre><div class="prose" id="explain"></div></div>
+        <div class="card"><h2 data-i="mdH"></h2><div class="prose" id="mdNote"></div><div id="mtab"></div><div id="coef"></div></div>
+      </div>
+    </div>
+  </section>
 </div>
 <div class="tip" id="tip"></div>
 
@@ -175,7 +231,8 @@ const DATA = /*__DATA__*/null;
 const S = DATA.snaps, N = S.length, T0 = DATA.t0, T1 = DATA.t1;
 const LIVE = new URLSearchParams(location.search).has('live');
 const VID = Object.fromEntries(DATA.videos.map(v => [v.bvid, v]));
-const M = DATA.model, MH = M.horizons, EV = M;
+const M = DATA.model, MH = M.horizons, HS = Object.keys(MH).map(Number).sort((a, b) => a - b);
+const TOPN = 10;
 const $ = id => document.getElementById(id);
 const p2 = x => String(x).padStart(2,'0');
 const bj = t => { const d = new Date((t + 8*3600)*1000);
@@ -184,223 +241,257 @@ const bjd = t => bj(t).slice(5, 10);
 const day = t => Math.min(14, Math.floor((t - T0) / 86400) + 1);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt = x => Math.round(x).toLocaleString();
+const fmt = x => Math.round(x).toLocaleString('en-US');
 const heatTxt = x => x < 10 ? x.toFixed(1) : fmt(x);
 const pct = x => x == null ? '–' : `${Math.round(100*x)}%`;
-const ageTxt = h => h < 48 ? `${Math.round(h)}h` : `${(h/24).toFixed(1)}d`;
+const ago = h => h < 48 ? `${Math.round(h)} h` : `${(h/24).toFixed(1)} d`;
 
 // ---------- i18n ----------
+// Keys in LABELS are short labels: in bilingual mode they read "English 中文" on one line.
+// Every other key is longer text and appears in one language only (English in bilingual mode).
+const LABELS = new Set(['title','tabRadar','tabSystem','tV','tE','tP','tT','rankH','tabRt','tabTot','tabPred',
+  'thVideo','thHeat','thDelta','thP','thTrend','newRank','lateT','tpH','enH','pipeH','dataH','archH','mdH',
+  'secTs','secP','comments','danmaku']);
 const I18N = {
- zh: {
-  doc: 'B站热度雷达 · 多视频', title: 'B站热度雷达 · 多视频实时榜单与预测',
-  badgeOff: '回放 · 离线 Python 引擎（预先算好）', badgeLive: '实时 · Kafka → Spark Structured Streaming',
-  play: '▶ 播放', pause: '❚❚ 暂停', reset: '⟲ 从头', speed: '速度', perSec: n => `${n} 小时/秒`,
-  meta: d => `回放 ${bj(d.t0).slice(0,10)} 至 ${bj(d.t1-1).slice(0,10)}（北京时间，14 天）· ${d.videos.length} 个视频：${d.nNew} 个窗口内新发布，${d.nLate} 个此前已发布、中途进入追踪 · 用户 ID 已哈希`,
-  clockOff: (t,k) => `模拟时间 <b>${bj(t)}</b> · 第 ${day(t)}/14 天 · 快照 ${k}/${N}`,
-  clockLive: (t,id,ago) => `模拟时间 <b>${bj(t)}</b> · 第 ${day(t)}/14 天 · Spark 批次 #${id} · ${ago} 秒前更新`,
-  waiting: '正在等待 Spark 作业的数据。请先运行 <code>./run_multi.sh</code>，并通过 <code>http://127.0.0.1:8766/radar_multi.html?live</code> 打开本页。',
-  stopped: 'Spark 作业已停止，下面是它最后一次写出的状态。',
-  tV: '已进入追踪的视频', tVd: (a,b,c) => `新发布 ${a} · 后进入 ${b} · 共 ${c}`,
-  tE: '已处理互动', tEd: n => `本批 +${n}`,
-  tP: '预测"会火"', tPd: (a,b,c) => `已验证 ${a} 个，其中命中 ${b} 个 · 已打分 ${c}`,
-  tT: '上升话题', tTd: '过去 3 小时 vs 此前 24 小时',
-  rtH: '实时热度榜', rtNote: '热度 = 2 × 评论 + 1 × 弹幕，按 30 分钟半衰期衰减（只看过去 3 小时）。名次变化对比 1 小时前。点击一行查看详情。',
-  totH: '总热度榜', totNote: '发布以来累计（2 × 评论 + 1 × 弹幕）。后进入的视频包含批处理层算好的历史底数。',
-  thRank: '#', thTitle: '视频', thSpark: '过去 12 小时', thHeat: '热度', thBase: '其中历史',
-  newT: '新发布', lateT: '后进入', newRank: '新上榜',
-  prH: '可能会火的视频（早期预测）',
-  prNote: c => `在发布后 1、2、6 小时各打一次分（分数随数据到达而更新），预测 72 小时评论数能否进入前 ${Math.round(c.top_share*100)}%（≥ ${Math.round(c.label_threshold_c72h)} 条）。分数超过该时点的阈值（竖线）即标记"会火"。后进入的视频用批处理层的历史特征打分。`,
-  thP: '分数', thAge: '发布后', thOut: '72 小时结果',
-  ocHit: c => `✓ 进入前 10%（${c} 条）`, ocMiss: c => `✗ 未进入（${c} 条）`, ocWait: '待验证', srcB: '批处理特征', srcS: '流式特征',
-  tpH: '上升话题', tpNote: '跨视频关键词突发：过去 3 小时提及数与此前 24 小时的平均水平比较，z = (当前 − 基线) / √(基线 + 1)，z ≥ 2 且出现在 ≥ 2 个视频中。点视频名可查看详情。',
-  tpRow: (n,b,z,k) => `${n} 次 · 基线 ${b} · z = ${z} · ${k} 个视频`, tpNone: '当前没有明显上升的话题', tpWarm: '前 27 小时用于建立基线，之后才开始检测。',
-  dtH: '视频详情', notYet: '这个视频还没进入追踪（还没有到达的事件）。',
-  dMeta: (v) => `${esc(v.bvid)} · UP主 ${esc(v.author)} · ${esc(v.category)} · 发布于 ${bj(v.pub)}`,
-  kRt: '实时热度', kTot: '总热度', kStream: '流里收到', kBase: '批处理历史底数', kEnter: '进入追踪', kP: '会火概率', kFeat: '打分所用特征',
-  cd: (c,d) => `评论 ${fmt(c)} · 弹幕 ${fmt(d)}`, feat: f => `评论 ${f.c} · 评论者 ${f.u} · 回复 ${f.rep} · 末三分之一 ${f.last} · 弹幕 ${f.d}`,
-  mPrec: '精确率', mRec: '召回率', mFull: '完整模型', mVol: '只看评论量', mCoef: '2 小时模型系数（标准化后）：',
-  kFinal: 'Spark 已定稿的 10 分钟窗口', pFinal: 'Spark 已定稿窗口', finalVal: (n,t) => `${n}（至 ${t}）`, pWinState: '窗口聚合状态行数',
-  noScore: a => a >= 72 ? '不打分（进入时已超过 72 小时）' : '观察中（满 2 小时后打分）',
-  tsH: '每小时新增互动（事件时间）', comments: '评论', danmaku: '弹幕',
-  tsNote: '竖线 = 当前模拟时刻；灰色是"未来"',
-  tsTip: (a,c,d) => `<b>${bj(a)}</b> 起 1 小时<br>评论 ${c} · 弹幕 ${d}`,
-  kwH: '过去 1 小时关键词', kwNone: '过去 1 小时没有新内容', kwOff: '只在实时模式显示',
-  tkH: '最新到达', tkNone: '还没有数据', tkOff: '只在实时模式显示', tagC: '评论', tagD: '弹幕',
-  pipeH: '管道状态（J1 数据质量 + 水位线）',
-  pBatch: '批次', pOk: '本批有效', pRate: '输入速率', rate: x => `${x} 条/秒`, pState: '状态存储行数',
-  pWm: '水位线', wmVal: (t,lag) => `${t}（落后 ${lag} 分钟）`,
-  pLate: '累计迟到丢弃', pDup: '累计重复去除', pBad: '累计坏记录 → 死信队列',
-  enH: '进入追踪', enNote: '视频的第一条事件到达时自动建立状态，不需要事先登记。',
-  enNew: '新视频发布', enLate: '老视频开始被追踪', enNone: '暂无',
-  mdH: '预测模型（离线训练）',
-  mdNote: e => `每个时点一个逻辑回归，按时间切分：用 ${bj(T0 - 30*86400).slice(0,10)} 之前发布的 ${e.n_train} 个视频训练，用回放窗口之后发布的 ${e.n_test} 个视频检验。特征：评论量、评论者数、回复占比、平均评论长度、时段末三分之一的占比（增长形状）、人均评论数、弹幕密度、时长、UP主以往表现、晚间发布、分区。对照组是只用"截至当时评论量"的逻辑回归。结论：1、2 小时时完整模型没有超过只看评论量的模型，6 小时时略好（AUC、Brier 和 log loss 都略低）。模型带来的主要是随时间更新的概率，而不是更好的排序。`,
-  exH: '这个演示在做什么',
-  exOff: `回放 14 天里 95 个视频的历史评论和弹幕，事件按真实发生时间（ctime）加随机投递延迟送入系统，1% 重复投递，0.5% 损坏。
-    离线引擎每 10 分钟（模拟时间）处理一批：校验、按 eid 去重、水位线 = 已见最大事件时间 − 15 分钟，低于水位线的事件丢弃；
-    然后更新每个视频的 10 分钟窗口、两个榜单、预测和上升话题，每个模拟小时存一张快照。加 <code>?live</code> 切换到 Kafka + Spark 实时模式，两种模式共用同一套状态逻辑（<code>multi_core.py</code>）。`,
-  exLive: `producer 把 95 个视频的事件按"事件时间 + 投递延迟"的顺序写入 Kafka（key = bvid，同一视频落在同一分区）。
-    Spark Structured Streaming 每秒一个微批：<code>from_json</code> 解析，坏记录写入 <code>bili.multi.dead_letter</code>；
-    <code>withWatermark</code>（15 分钟）+ <code>dropDuplicatesWithinWatermark</code> 去重并丢弃迟到数据；
-    <code>foreachBatch</code> 交给 <code>multi_core.py</code> 更新排行、预测和话题，写出 <code>live/multi/state.json</code> 和每个视频的详情文件，本页每秒读取一次。
-    后进入视频的历史底数和预测模型来自批处理层（<code>prepare_multi.py</code>、<code>train_predictor.py</code>），流处理只叠加增量。`,
-  foot: [
-    '评论来自一次性完整抓取，只用了发表时间和正文；点赞数、回复数是抓取时的最终值，属于"未来信息"，没有使用。',
-    '弹幕只有抽样存档：抓到的弹幕中位数约为平台显示弹幕数的 28%，视频越火覆盖越低。所以弹幕只计入热度，预测模型的特征和标签都只用评论。',
-    '视频集合：同时有评论和弹幕存档、在 2020-01-08 至 2020-02-20 之间发布、回放窗口内至少 20 条事件的视频。不是 B 站全站，榜单只在这个集合内比较。',
-    '"后进入"指回放开始前已经发布的视频，第一条事件到达时开始追踪，历史底数来自批处理层。',
-    '投递延迟、重复和损坏记录是人为模拟的，用于演示水位线、去重和死信队列；页面不显示任何用户名。',
-    '评论和弹幕正文、视频标题保持原文（中文），英文界面不翻译内容。'],
- },
  en: {
-  doc: 'Bilibili heat radar · many videos', title: 'Bilibili heat radar · live rankings and predictions across videos',
-  badgeOff: 'Replay · offline Python engine (precomputed)', badgeLive: 'Live · Kafka → Spark Structured Streaming',
-  play: '▶ Play', pause: '❚❚ Pause', reset: '⟲ Restart', speed: 'Speed', perSec: n => `${n} h/s`,
-  meta: d => `Replaying ${bj(d.t0).slice(0,10)} to ${bj(d.t1-1).slice(0,10)} (Beijing time, 14 days) · ${d.videos.length} videos: ${d.nNew} published during the window, ${d.nLate} published earlier and picked up midway · user IDs hashed`,
-  clockOff: (t,k) => `Simulated time <b>${bj(t)}</b> · day ${day(t)}/14 · snapshot ${k}/${N}`,
-  clockLive: (t,id,ago) => `Simulated time <b>${bj(t)}</b> · day ${day(t)}/14 · Spark batch #${id} · updated ${ago}s ago`,
-  waiting: 'Waiting for data from the Spark job. Start <code>./run_multi.sh</code> first and open this page at <code>http://127.0.0.1:8766/radar_multi.html?live</code>.',
+  title: 'Bilibili Heat Radar', tabRadar: 'Radar', tabSystem: 'System',
+  badgeOff: 'Replay', badgeLive: 'Live · Kafka → Spark',
+  meta: d => `${d.videos.length} videos · 14 days from ${bj(d.t0).slice(0,10)} (Beijing time) · replayed by event time`,
+  play: '▶ Play', pause: '❚❚ Pause', reset: '⟲ Restart', perSec: n => `${n} h/s`,
+  clockOff: (t,k) => `<b>${bj(t)}</b> · day ${day(t)}/14`,
+  clockLive: (t,id,ag) => `<b>${bj(t)}</b> · day ${day(t)}/14 · batch #${id} · ${ag}s ago`,
+  waiting: 'Waiting for the Spark job. Run <code>./run_multi.sh</code> and open <code>http://127.0.0.1:8766/radar_multi.html?live</code>.',
   stopped: 'The Spark job has stopped; this is the last state it wrote.',
-  tV: 'Videos being tracked', tVd: (a,b,c) => `${a} new · ${b} late entrants · ${c} in total`,
-  tE: 'Interactions processed', tEd: n => `+${n} this batch`,
-  tP: 'Predicted to take off', tPd: (a,b,c) => `${a} resolved, ${b} correct · ${c} scored`,
-  tT: 'Rising topics', tTd: 'Past 3 h vs the 24 h before',
-  rtH: 'Real-time heat ranking', rtNote: 'Heat = 2 × comments + 1 × danmaku, decayed with a 30-minute half-life (past 3 hours only). Rank change is against one hour ago. Click a row for details.',
-  totH: 'Total heat ranking', totNote: 'Cumulative since publish (2 × comments + 1 × danmaku). Late entrants include the history computed by the batch layer.',
-  thRank: '#', thTitle: 'Video', thSpark: 'Past 12 h', thHeat: 'Heat', thBase: 'From history',
-  newT: 'New', lateT: 'Late entrant', newRank: 'New entry',
-  prH: 'Videos likely to take off (early prediction)',
-  prNote: c => `Scored at 1, 2 and 6 hours after publish (the score updates as data arrives): will comments at 72 hours reach the top ${Math.round(c.top_share*100)}% (≥ ${Math.round(c.label_threshold_c72h)})? A score past that horizon's threshold (the line) is flagged. Late entrants are scored from batch-layer features.`,
-  thP: 'Score', thAge: 'Age', thOut: '72-hour outcome',
-  ocHit: c => `✓ Top 10% (${c})`, ocMiss: c => `✗ Not top 10% (${c})`, ocWait: 'Pending', srcB: 'batch features', srcS: 'stream features',
-  tpH: 'Rising topics', tpNote: 'Keyword bursts across videos: mentions in the past 3 hours against their level over the previous 24 hours, z = (now − base) / √(base + 1); z ≥ 2 and seen in ≥ 2 videos. Click a video to open it.',
-  tpRow: (n,b,z,k) => `${n} mentions · base ${b} · z = ${z} · ${k} videos`, tpNone: 'No clearly rising topic right now', tpWarm: 'The first 27 hours build the baseline; detection starts after that.',
-  dtH: 'Video details', notYet: 'This video is not tracked yet (none of its events has arrived).',
-  dMeta: (v) => `${esc(v.bvid)} · uploader ${esc(v.author)} · ${esc(v.category)} · published ${bj(v.pub)}`,
-  kRt: 'Real-time heat', kTot: 'Total heat', kStream: 'Received in stream', kBase: 'Batch-layer history', kEnter: 'Tracked since', kP: 'Take-off probability', kFeat: 'Features used',
-  cd: (c,d) => `${fmt(c)} comments · ${fmt(d)} danmaku`, feat: f => `comments ${f.c} · commenters ${f.u} · replies ${f.rep} · last third ${f.last} · danmaku ${f.d}`,
-  mPrec: 'Precision', mRec: 'Recall', mFull: 'full model', mVol: 'volume only', mCoef: '2-hour model coefficients (standardised):',
-  kFinal: '10-min windows finalized by Spark', pFinal: 'Windows finalized by Spark', finalVal: (n,t) => `${n} (up to ${t})`, pWinState: 'Window-aggregation state rows',
-  noScore: a => a >= 72 ? 'Not scored (older than 72 h when it entered)' : 'Watching (scored once 2 hours have passed)',
-  tsH: 'New interactions per hour (event time)', comments: 'Comments', danmaku: 'Danmaku',
-  tsNote: 'Dashed line = current simulated time; grey = the future',
-  tsTip: (a,c,d) => `<b>Hour from ${bj(a)}</b><br>Comments ${c} · Danmaku ${d}`,
-  kwH: 'Keywords, past hour', kwNone: 'No new content in the past hour', kwOff: 'Shown in live mode only',
-  tkH: 'Latest arrivals', tkNone: 'No data yet', tkOff: 'Shown in live mode only', tagC: 'Comment', tagD: 'Danmaku',
-  pipeH: 'Pipeline status (J1 data quality + watermark)',
-  pBatch: 'Batch', pOk: 'Valid this batch', pRate: 'Input rate', rate: x => `${x} rows/s`, pState: 'State store rows',
-  pWm: 'Watermark', wmVal: (t,lag) => `${t} (${lag} min behind)`,
-  pLate: 'Late events dropped', pDup: 'Duplicates removed', pBad: 'Bad records → dead-letter queue',
-  enH: 'Entering the radar', enNote: 'State is created when a video\'s first event arrives; nothing has to be registered in advance.',
-  enNew: 'New video published', enLate: 'Older video starts being tracked', enNone: 'None yet',
-  mdH: 'Prediction model (trained offline)',
-  mdNote: e => `One logistic regression per horizon, time split: trained on ${e.n_train} videos published before ${bj(T0 - 30*86400).slice(0,10)}, tested on ${e.n_test} videos published after the replay window. Features: comments, commenters, reply share, mean comment length, share in the last third of the horizon (growth shape), comments per commenter, danmaku density, duration, uploader track record, evening upload, category. The baseline is a logistic regression on comments so far only. Finding: at 1 and 2 hours the full model does not beat the volume-only model; at 6 hours it is slightly better (AUC, Brier and log loss). What the model mainly adds is a probability that updates over time, not a better ranking.`,
-  exH: 'What this demo does',
-  exOff: `Historical comments and danmaku of 95 videos over 14 days are fed back in by their real creation time (ctime) plus a random delivery delay; 1% are delivered twice and 0.5% are corrupted.
-    Every 10 simulated minutes the offline engine processes one batch: validate, dedupe on eid, watermark = latest event time − 15 minutes, events below it are dropped;
-    it then updates each video's 10-minute windows, both rankings, predictions and rising topics, and stores a snapshot every simulated hour. Add <code>?live</code> for the Kafka + Spark mode; both modes share the same state logic (<code>multi_core.py</code>).`,
-  exLive: `A producer writes the events of 95 videos to Kafka in order of event time plus delivery delay (key = bvid, so a video stays in one partition).
-    Spark Structured Streaming runs a micro-batch every second: <code>from_json</code> parses each record and bad ones go to <code>bili.multi.dead_letter</code>;
-    <code>withWatermark</code> (15 min) + <code>dropDuplicatesWithinWatermark</code> remove duplicates and drop late data;
-    <code>foreachBatch</code> hands the rows to <code>multi_core.py</code>, which updates rankings, predictions and topics and writes <code>live/multi/state.json</code> plus one detail file per video; this page reads them every second.
-    The history of late entrants and the prediction model come from the batch layer (<code>prepare_multi.py</code>, <code>train_predictor.py</code>); the stream only adds increments.`,
+  tV: 'Tracked videos', tE: 'Interactions, last hour', tP: 'Predicted to take off', tT: 'Rising topics',
+  tVi: s => `Videos whose first event has arrived: ${s.n_new} new uploads and ${s.n_late} older videos picked up mid-way (late entrants), out of ${s.n_videos} in the replay set.`,
+  tEi: s => `Comments and danmaku with event time in the past simulated hour. ${fmt(s.events_ok)} valid events processed so far.`,
+  tPi: s => `Videos whose latest hit probability is above the cut-off. Of the ${s.pred_stats.flagged_resolved} flags already resolved at 72 h, ${s.pred_stats.flagged_hit} were real hits; ${s.pred_stats.hits_caught} of ${s.pred_stats.hits_resolved} real hits were flagged.`,
+  tTi: 'Keywords mentioned much more in the past 3 hours than over the previous 24 hours, in at least two videos.',
+  rankH: 'Rankings', tabRt: 'Real-time heat', tabTot: 'Total heat', tabPred: 'Will take off',
+  rtI: 'Heat = 2 × comments + 1 × danmaku, decayed with a 30-minute half-life over the past 3 hours. Δ rank compares with one hour ago.',
+  totI: 'Heat accumulated since publish (2 × comments + 1 × danmaku). For late entrants this includes the history counted by the batch layer. Δ rank compares with one hour ago.',
+  predI: c => `Probability that a video reaches the top ${Math.round(c.top_share*100)}% by comments at 72 hours (≥ ${Math.round(c.label_threshold_c72h)} comments). Re-scored at ${HS.join(', ')} h after publish; the black tick is that horizon's cut-off. Open predictions come first; ✓ / ✗ marks resolved ones.`,
+  thVideo: 'Video', thHeat: 'Heat', thDelta: 'Δ rank', thP: 'P(hit)', thTrend: 'Trend',
+  newRank: 'new', lateT: 'late', rankNone: 'Nothing on the radar yet.', predNone: 'No video has been scored yet (the first score comes 1 hour after publish).',
+  hit: '✓ hit', miss: '✗ no', hitTip: c => `Resolved: ${c} comments at 72 h`,
+  dMeta: v => `${esc(v.author)} · ${esc(v.category)} · published ${bj(v.pub)}`,
+  notYet: 'Not tracked yet: none of its events has arrived.',
+  secTs: 'Interactions per hour', secP: 'Hit probability', comments: 'Comments', danmaku: 'Danmaku',
+  tsTip: (a,c,d) => `<b>${bj(a)}</b> + 1 h<br>${c} comments · ${d} danmaku`,
+  pNone: a => a >= 72 ? 'Not scored: already older than 72 h when it entered.' : 'Not scored yet: the first score comes 1 hour after publish.',
+  pSkip: 'n/a', pWait: 'later',
+  outcome: o => o.hit ? `Resolved: hit (${o.c72} comments at 72 h)` : `Resolved: not a hit (${o.c72} comments at 72 h)`,
+  kRt: 'Real-time heat', kTot: 'Total heat', kStream: 'Seen in stream', kBase: 'History (batch layer)', kEnter: 'Tracked since',
+  cd: (c,d) => `${fmt(c)} comments · ${fmt(d)} danmaku`, latest: 'Latest arrivals',
+  srcB: 'scored from batch-layer history', srcS: 'scored from stream data',
+  tpH: 'Rising topics', tpI: 'Mentions in the past 3 hours vs the average over the previous 24 hours: z = (now − base) / √(base + 1). Shown when z ≥ 2, at least 4 mentions and at least 2 videos. Click a topic to list its videos.',
+  tpNone: 'No clearly rising topic right now.', tpWarm: 'Building a 24-hour baseline; detection starts after day 1.',
+  tpPick: 'Click a topic to see its videos.',
+  enH: 'Just entered the radar', enI: 'A video gets its own state when its first event arrives; nothing is registered in advance. New = uploaded during the replay; late = published earlier.',
+  enNone: 'None yet.', enNew: 'new',
+  pipeH: 'Pipeline status', pBatch: 'Batch', pOk: 'Valid rows, this batch', pRate: 'Input rate', rate: x => `${x} rows/s`,
+  pState: 'State rows (radar query)', pWm: 'Watermark', wmVal: (t,lag) => `${t} (−${lag} min)`,
+  pLate: 'Late events dropped', pDup: 'Duplicates removed', pBad: 'Bad records → dead-letter',
+  pFinal: 'Windows finalized by Spark', finalVal: (n,t) => `${n} (to ${t})`, pWinState: 'State rows (window query)',
+  dataH: 'Data notes', archH: 'How it works', mdH: 'Prediction model',
+  flowOff: `prepare_multi.py   batch layer: video set, late-entrant history, training table
+train_predictor.py logistic regression per horizon (1 h, 2 h, 6 h)
+page_multi.py      replay events by event time + delivery delay
+  └─ micro-batch every 10 sim-min: validate → dedupe (eid)
+     → watermark (max event time − 15 min) → multi_core.MultiRadar
+     → hourly snapshot embedded in this page`,
+  flowLive: `producer_multi.py ─► Kafka bili.multi.comments / bili.multi.danmaku (key = bvid)
+spark_multi.py (Structured Streaming, 1 s trigger)
+  ├─ query "dlq"     from_json fails → bili.multi.dead_letter
+  ├─ query "radar"   watermark 15 min + dropDuplicatesWithinWatermark(eid)
+  │                  → foreachBatch → multi_core.MultiRadar (rankings, scores, topics)
+  └─ query "windows" groupBy(window(ts, 10 min), bvid), append mode
+                     → final counts replace the provisional ones
+  → out/live/multi/state.json + v/<bvid>.json ◄── this page, polled every second`,
+  exOff: `<p>Historical comments and danmaku of the replay set are fed back in by their real creation time plus a random delivery delay; 1% are sent twice and 0.5% are corrupted, to exercise dedupe and validation.</p>
+    <p>This offline page runs the same state logic (<code>multi_core.py</code>) as the Spark job with a small Python micro-batcher. Add <code>?live</code> to the URL to read the running Spark job instead.</p>`,
+  exLive: `<p>Each video is a key: its first event creates its state, so new uploads and older videos enter the radar the same way. Late entrants start from a history computed by the batch layer, and the stream only adds increments.</p>
+    <p>The radar query keeps provisional 10-minute windows so the ranking reacts within a second; once the watermark passes a window, the windows query emits its final count and that replaces the provisional one.</p>`,
+  mdNote: e => `<p>One logistic regression per horizon. Time split: trained on ${e.n_train} videos published before ${bj(T0 - 30*86400).slice(0,10)}, tested on ${e.n_test} videos published after the replay. Features: comments, commenters, reply share, mean comment length, share in the last third of the horizon, comments per commenter, danmaku density, duration, uploader track record, evening upload, category.</p>
+    <p><b>Honest result:</b> at 1 h and 2 h the full model does not beat a model on comment volume alone; at 6 h it is slightly better. What the model adds is a probability that is re-estimated as a video ages.</p>`,
+  mtH: ['Horizon', 'Model', 'AUC', 'Brier', 'Precision', 'Recall'], mFull: 'full', mVol: 'volume only',
+  mCoef: '2-hour model, standardised coefficients',
+  mStream: s => `In this replay so far: ${s.flagged_hit} of ${s.flagged_resolved} resolved flags were hits; ${s.hits_caught} of ${s.hits_resolved} hits were flagged.`,
   foot: [
-    'Comments come from a one-off full crawl; only creation time and text are used. Like and reply counts are final values at crawl time (future information) and are not used.',
-    'Danmaku come from a sampled archive: the median video has about 28% of its displayed danmaku archived, and coverage falls as popularity rises. Danmaku therefore count towards heat only; the model\'s features and label use comments only.',
-    'Video set: videos with archived comments and danmaku, published between 2020-01-08 and 2020-02-20, with at least 20 events inside the replay window. This is not all of Bilibili; rankings compare videos within this set only.',
-    '"Late entrant" means a video published before the replay starts; it is tracked from its first arriving event and its history comes from the batch layer.',
-    'Delivery delays, duplicates and corrupted records are simulated to demonstrate watermarks, dedupe and the dead-letter queue; no usernames are shown.',
-    'Comment and danmaku text and video titles are shown in the original Chinese; the English interface does not translate content.'],
+    'Comments come from a one-off full crawl; only creation time and text are used. Like and reply counts are crawl-time values (future information) and are not used.',
+    'Danmaku come from a sampled archive (median coverage about 28% of displayed danmaku, lower for popular videos). They count towards heat only; the model uses comments only.',
+    'Replay set: videos with archived comments and danmaku, published 2020-01-08 to 2020-02-20, with at least 20 events in the window. Rankings compare videos within this set only.',
+    'Delivery delays, duplicates and corrupted records are simulated. User IDs are hashed and no usernames are shown. Titles and comments stay in the original Chinese.'],
+ },
+ zh: {
+  title: 'B站热度雷达', tabRadar: '雷达', tabSystem: '系统',
+  badgeOff: '回放', badgeLive: '实时 · Kafka → Spark',
+  meta: d => `${d.videos.length} 个视频 · ${bj(d.t0).slice(0,10)} 起 14 天（北京时间）· 按事件时间回放`,
+  play: '▶ 播放', pause: '❚❚ 暂停', reset: '⟲ 从头', perSec: n => `${n} 小时/秒`,
+  clockOff: (t,k) => `<b>${bj(t)}</b> · 第 ${day(t)}/14 天`,
+  clockLive: (t,id,ag) => `<b>${bj(t)}</b> · 第 ${day(t)}/14 天 · 批次 #${id} · ${ag} 秒前`,
+  waiting: '正在等待 Spark 作业。请运行 <code>./run_multi.sh</code>，并打开 <code>http://127.0.0.1:8766/radar_multi.html?live</code>。',
+  stopped: 'Spark 作业已停止，下面是它最后写出的状态。',
+  tV: '追踪中的视频', tE: '过去 1 小时互动', tP: '预测会火', tT: '上升话题',
+  tVi: s => `第一条事件已到达的视频：新发布 ${s.n_new} 个，此前已发布、中途进入追踪 ${s.n_late} 个（后进入），回放集合共 ${s.n_videos} 个。`,
+  tEi: s => `事件时间在过去 1 个模拟小时内的评论和弹幕。累计已处理有效事件 ${fmt(s.events_ok)} 条。`,
+  tPi: s => `最新"会火"概率超过阈值的视频。已到 72 小时验证的 ${s.pred_stats.flagged_resolved} 个标记中，${s.pred_stats.flagged_hit} 个确实火了；真正火了的 ${s.pred_stats.hits_resolved} 个里有 ${s.pred_stats.hits_caught} 个被提前标记。`,
+  tTi: '过去 3 小时提及明显多于此前 24 小时、且出现在至少两个视频里的关键词。',
+  rankH: '榜单', tabRt: '实时热度', tabTot: '总热度', tabPred: '将会火',
+  rtI: '热度 = 2 × 评论 + 1 × 弹幕，只看过去 3 小时，按 30 分钟半衰期衰减。名次变化与 1 小时前比较。',
+  totI: '发布以来累计热度（2 × 评论 + 1 × 弹幕）。后进入的视频包含批处理层算好的历史部分。名次变化与 1 小时前比较。',
+  predI: c => `视频 72 小时评论数进入前 ${Math.round(c.top_share*100)}%（≥ ${Math.round(c.label_threshold_c72h)} 条）的概率。发布后 ${HS.join('、')} 小时各打一次分；黑色竖线是该时点的阈值。未验证的排在前面，✓ / ✗ 表示已验证的结果。`,
+  thVideo: '视频', thHeat: '热度', thDelta: '名次', thP: '概率', thTrend: '走势',
+  newRank: '新', lateT: '后进入', rankNone: '雷达上还没有视频。', predNone: '还没有视频被打分（发布满 1 小时后第一次打分）。',
+  hit: '✓ 火了', miss: '✗ 没火', hitTip: c => `已验证：72 小时 ${c} 条评论`,
+  dMeta: v => `${esc(v.author)} · ${esc(v.category)} · 发布于 ${bj(v.pub)}`,
+  notYet: '还没进入追踪：它的事件还没有到达。',
+  secTs: '每小时互动', secP: '会火概率', comments: '评论', danmaku: '弹幕',
+  tsTip: (a,c,d) => `<b>${bj(a)}</b> 起 1 小时<br>评论 ${c} · 弹幕 ${d}`,
+  pNone: a => a >= 72 ? '不打分：进入追踪时已超过 72 小时。' : '尚未打分：发布满 1 小时后第一次打分。',
+  pSkip: '无', pWait: '待定',
+  outcome: o => o.hit ? `已验证：火了（72 小时 ${o.c72} 条评论）` : `已验证：没火（72 小时 ${o.c72} 条评论）`,
+  kRt: '实时热度', kTot: '总热度', kStream: '流里收到', kBase: '历史（批处理层）', kEnter: '开始追踪',
+  cd: (c,d) => `评论 ${fmt(c)} · 弹幕 ${fmt(d)}`, latest: '最新到达',
+  srcB: '用批处理层历史打分', srcS: '用流数据打分',
+  tpH: '上升话题', tpI: '过去 3 小时提及数与此前 24 小时平均水平比较：z = (当前 − 基线) / √(基线 + 1)。z ≥ 2、至少 4 次、至少 2 个视频时显示。点话题查看相关视频。',
+  tpNone: '当前没有明显上升的话题。', tpWarm: '正在建立 24 小时基线，第 1 天之后开始检测。',
+  tpPick: '点一个话题查看相关视频。',
+  enH: '刚进入雷达', enI: '视频的第一条事件到达时自动建立状态，不需要事先登记。新 = 回放期间发布；后进入 = 此前已发布。',
+  enNone: '暂无。', enNew: '新',
+  pipeH: '管道状态', pBatch: '批次', pOk: '本批有效行', pRate: '输入速率', rate: x => `${x} 条/秒`,
+  pState: '状态行数（radar 查询）', pWm: '水位线', wmVal: (t,lag) => `${t}（落后 ${lag} 分钟）`,
+  pLate: '迟到丢弃', pDup: '重复去除', pBad: '坏记录 → 死信队列',
+  pFinal: 'Spark 已定稿窗口', finalVal: (n,t) => `${n}（至 ${t}）`, pWinState: '状态行数（windows 查询）',
+  dataH: '数据说明', archH: '工作原理', mdH: '预测模型',
+  exOff: `<p>回放集合里视频的历史评论和弹幕按真实发表时间加随机投递延迟重新送入系统；1% 重复投递，0.5% 损坏，用来检验去重和校验。</p>
+    <p>这个离线页面用一个 Python 微批处理器跑和 Spark 作业相同的状态逻辑（<code>multi_core.py</code>）。在网址后加 <code>?live</code> 改为读取正在运行的 Spark 作业。</p>`,
+  exLive: `<p>每个视频是一个 key：第一条事件到达就建立状态，所以新发布的视频和老视频以同样方式进入雷达。后进入的视频从批处理层算好的历史开始，流处理只叠加增量。</p>
+    <p>radar 查询维护临时的 10 分钟窗口，榜单一秒内就能反应；水位线越过某个窗口后，windows 查询输出它的最终计数，替换临时值。</p>`,
+  mdNote: e => `<p>每个时点一个逻辑回归。按时间切分：用 ${bj(T0 - 30*86400).slice(0,10)} 之前发布的 ${e.n_train} 个视频训练，用回放之后发布的 ${e.n_test} 个视频检验。特征：评论量、评论者数、回复占比、平均评论长度、时段末三分之一的占比、人均评论数、弹幕密度、时长、UP 主以往表现、晚间发布、分区。</p>
+    <p><b>如实结论：</b>1 小时和 2 小时时，完整模型没有超过只看评论量的模型；6 小时时略好。模型带来的主要是随视频变老而重新估计的概率。</p>`,
+  mtH: ['时点', '模型', 'AUC', 'Brier', '精确率', '召回率'], mFull: '完整', mVol: '只看评论量',
+  mCoef: '2 小时模型的标准化系数',
+  mStream: s => `本次回放到目前为止：已验证的 ${s.flagged_resolved} 个标记中 ${s.flagged_hit} 个火了；火了的 ${s.hits_resolved} 个中有 ${s.hits_caught} 个被标记。`,
+  foot: [
+    '评论来自一次性完整抓取，只用发表时间和正文；点赞数、回复数是抓取时的值（未来信息），没有使用。',
+    '弹幕来自抽样存档（中位覆盖约为平台显示弹幕数的 28%，越火越低），只计入热度；模型只用评论。',
+    '回放集合：有评论和弹幕存档、2020-01-08 至 2020-02-20 发布、窗口内至少 20 条事件的视频。榜单只在这个集合内比较。',
+    '投递延迟、重复和损坏记录是模拟的。用户 ID 已哈希，不显示用户名。标题和评论保持中文原文。'],
  },
 };
-const bi = (a, b) => a === b ? a : `${a}<span class="en">${b}</span>`;
-I18N.bi = Object.fromEntries(Object.keys(I18N.zh).map(k => {
-  const a = I18N.zh[k], b = I18N.en[k];
-  if (Array.isArray(a)) return [k, a.map((s, i) => bi(esc(s), esc(b[i])))];
-  return [k, typeof a === 'function' ? (...x) => bi(a(...x), b(...x)) : bi(a, b)];
+I18N.zh.flowOff = I18N.en.flowOff; I18N.zh.flowLive = I18N.en.flowLive;
+I18N.bi = Object.fromEntries(Object.keys(I18N.en).map(k => {
+  const a = I18N.en[k], b = I18N.zh[k];
+  if (!LABELS.has(k) || a === b) return [k, a];
+  return [k, `${a}<span class="zh">${b}</span>`];
 }));
-const inline = (a, b) => (...x) => `${I18N.zh[a](...x)} · ${I18N.en[a](...x)}`;
-Object.assign(I18N.bi, {
-  doc: `${I18N.zh.doc} / ${I18N.en.doc}`,
-  perSec: n => `${n} 小时/秒 · h/s`,
-  clockOff: (t,k) => `模拟时间 Simulated time <b>${bj(t)}</b> · 第 ${day(t)}/14 天 day · 快照 snapshot ${k}/${N}`,
-  clockLive: (t,id,ago) => `模拟时间 Simulated time <b>${bj(t)}</b> · 第 ${day(t)}/14 天 day · Spark 批次 batch #${id} · ${ago} 秒前 s ago`,
-  rate: x => `${x} 条/秒 rows/s`, wmVal: (t,lag) => `${t}（落后 behind ${lag} min）`,
-  ocHit: inline('ocHit'), ocMiss: inline('ocMiss'), cd: inline('cd'),
-  tpRow: inline('tpRow'), tsTip: (a,c,d) => `<b>${bj(a)}</b> 起 1 小时 hour<br>评论 Comments ${c} · 弹幕 Danmaku ${d}`,
-  tEd: n => `本批 this batch +${n}`,
-});
 const store = { get: k => { try { return localStorage.getItem(k); } catch(e) { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch(e) {} } };
-let LANG = store.get('radarLangMode') || 'bi';
-if(!I18N[LANG]) LANG = 'bi';
+let LANG = store.get('radarMultiLang') || 'bi';
+if (!I18N[LANG]) LANG = 'bi';
 const L = () => I18N[LANG];
-DATA.nNew = DATA.videos.filter(v => !v.late).length; DATA.nLate = DATA.videos.length - DATA.nNew;
 
 let view = null, timer = null, k = 0, sel = null, pinned = false, detailLive = null;
+let rtab = store.get('radarMultiTab') || 'rt', topicSel = null;
+let VIEW = location.hash === '#system' ? 'system' : 'radar';
 if (LIVE) document.body.classList.add('live');
 
 function applyStatic(){
-  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
-  document.title = L().doc;
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+  document.title = LANG === 'zh' ? I18N.zh.title : I18N.en.title;
   document.querySelectorAll('[data-i]').forEach(el => { el.innerHTML = L()[el.dataset.i]; });
   document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
+  document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', b.dataset.r === rtab));
+  $('vRadar').hidden = VIEW !== 'radar'; $('vSystem').hidden = VIEW !== 'system';
+  $('rankInfo').dataset.t = {rt: 'rtI', total: 'totI', pred: 'predI'}[rtab];
   $('title').innerHTML = L().title;
   $('meta').innerHTML = L().meta(DATA);
   $('badge').innerHTML = LIVE ? L().badgeLive : L().badgeOff;
   $('badge').className = 'badge' + (LIVE ? ' live' : '');
-  [...$('speed').options].forEach(o => o.innerHTML = L().perSec(+o.dataset.n));
+  [...$('speed').options].forEach(o => o.textContent = L().perSec(+o.dataset.n));
   $('play').innerHTML = timer ? L().pause : L().play;
+  $('flow').textContent = LIVE ? L().flowLive : L().flowOff;
   $('explain').innerHTML = LIVE ? L().exLive : L().exOff;
   $('mdNote').innerHTML = L().mdNote(M);
   const f3 = x => x == null ? '–' : x.toFixed(3);
-  $('coef').innerHTML = `<table><tr><th></th><th class="num">AUC</th><th class="num">Brier</th><th class="num">${L().mPrec}</th><th class="num">${L().mRec}</th></tr>` +
-    Object.values(MH).map(m => [[`${m.h}h ${L().mFull}`, m.test], [`${m.h}h ${L().mVol}`, m.test_volume_only]].map(([n, t]) =>
-      `<tr><td>${n}</td><td class="num">${f3(t.auc)}</td><td class="num">${f3(t.brier)}</td><td class="num">${pct(t.precision)}</td><td class="num">${pct(t.recall)}</td></tr>`).join('')).join('') +
-    `</table><div class="small" style="margin-top:6px">${L().mCoef}</div>` +
-    MH['2'].coef.map(c => `<div style="display:flex;justify-content:space-between"><span>${esc(c.name)}</span><span>${c.b >= 0 ? '+' : '−'}${Math.abs(c.b).toFixed(2)}</span></div>`).join('');
-  $('foot').innerHTML = L().foot.map(s => `<li>${LANG === 'bi' ? s : esc(s)}</li>`).join('');
+  const H = L().mtH;
+  $('mtab').innerHTML = `<table class="mt"><tr>${H.map((h, i) => `<th${i > 1 ? ' class="num"' : ''}>${h}</th>`).join('')}</tr>` +
+    HS.map(h => { const m = MH[String(h)];
+      return [[L().mFull, m.test, ''], [L().mVol, m.test_volume_only, 'vol']].map(([n, t, c], j) =>
+        `<tr class="${c}"><td>${j ? '' : h + ' h'}</td><td>${n}</td><td class="num">${f3(t.auc)}</td><td class="num">${f3(t.brier)}</td><td class="num">${pct(t.precision)}</td><td class="num">${pct(t.recall)}</td></tr>`).join(''); }).join('') +
+    `</table>`;
+  $('coef').innerHTML = `<div class="sec">${L().mCoef}</div><div class="coef">` +
+    MH['2'].coef.map(c => `<span>${esc(c.name)}</span><span>${c.b >= 0 ? '+' : '−'}${Math.abs(c.b).toFixed(2)}</span>`).join('') + '</div>' +
+    `<p class="note" id="mStream" style="margin:8px 0 0"></p>`;
+  $('foot').innerHTML = L().foot.map(s => `<li>${esc(s)}</li>`).join('');
 }
 document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
-  LANG = b.dataset.l; store.set('radarLangMode', LANG); applyStatic(); if(view) render(view); });
+  LANG = b.dataset.l; store.set('radarMultiLang', LANG); applyStatic(); if (view) render(view); });
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => {
+  VIEW = b.dataset.v; history.replaceState(null, '', VIEW === 'system' ? '#system' : location.pathname + location.search);
+  applyStatic(); if (view) render(view); });
+document.querySelectorAll('#rtabs button').forEach(b => b.onclick = () => {
+  rtab = b.dataset.r; store.set('radarMultiTab', rtab); applyStatic(); if (view) render(view); });
 
-// ---------- small renderers ----------
-function spark(vals){
-  const mx = Math.max(1, ...vals), w = 6, gap = 2, h = 18;
-  return `<svg width="${vals.length*(w+gap)}" height="${h}" aria-hidden="true">${vals.map((v,i) => {
-    const bh = v ? Math.max(2, h * v / mx) : 0;
-    return bh ? `<rect x="${i*(w+gap)}" y="${h-bh}" width="${w}" height="${bh}" rx="1.5" fill="${css('--s1')}"/>` : `<rect x="${i*(w+gap)}" y="${h-1}" width="${w}" height="1" fill="${css('--grid')}"/>`;
-  }).join('')}</svg>`;
-}
-const tags = v => `<span class="tag ${v.late ? '' : 'new'}">${v.late ? L().lateT : L().newT}</span>`;
-const titleCell = b => { const v = VID[b]; return `<td class="ttlcell"><span class="ttl" title="${esc(v.title)}">${esc(v.title)}</span>
-  <span class="small">${tags(v)}${esc(v.category)}</span></td>`; };
+// ---------- tooltips (ⓘ and chart) ----------
+const tip = $('tip');
+function showTip(html, x, y){ tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(x + 12, innerWidth - w - 8) + 'px'; tip.style.top = (y + h + 20 > innerHeight ? y - h - 10 : y + 14) + 'px'; }
+const hideTip = () => { tip.style.display = 'none'; };
+function infoText(key){ const x = L()[key]; return typeof x === 'function' ? x(key === 'predI' ? M : (view || S[0])) : x; }
+document.addEventListener('mouseover', e => { const i = e.target.closest('.info'); if (i) showTip(infoText(i.dataset.t), e.clientX, e.clientY); });
+document.addEventListener('mouseout', e => { if (e.target.closest('.info')) hideTip(); });
+document.addEventListener('focusin', e => { const i = e.target.closest('.info'); if (i){ const r = i.getBoundingClientRect(); showTip(infoText(i.dataset.t), r.left, r.bottom); } });
+document.addEventListener('focusout', e => { if (e.target.closest('.info')) hideTip(); });
+
+// ---------- ranking card ----------
+const lateTag = v => v.late ? `<span class="tag late">${L().lateT}</span>` : '';
+const titleCell = b => { const v = VID[b];
+  return `<td class="ttlcell"><span class="ttl" title="${esc(v.title)}">${esc(v.title)}${lateTag(v)}</span></td>`; };
 function deltaTxt(d){
-  if (d == null) return `<span class="delta">${L().newRank}</span>`;
+  if (d == null) return `<span class="delta tag new" style="margin:0">${L().newRank}</span>`;
   if (d === 0) return `<span class="delta">–</span>`;
-  return `<span class="delta">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>`;
+  return `<span class="delta ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '↑' : '↓'}${Math.abs(d)}</span>`;
 }
-function rankTable(id, rows, total){
-  const head = `<tr><th>${L().thRank}</th><th>${L().thTitle}</th><th>${L().thSpark}</th><th class="num">${L().thHeat}</th>${total ? `<th class="num">${L().thBase}</th>` : ''}</tr>`;
-  $(id).innerHTML = head + rows.map(r => `<tr class="pick${r.bvid === sel ? ' on' : ''}" data-b="${r.bvid}">
-    <td class="num">${r.rank}${total ? '' : '<br>' + deltaTxt(r.delta)}</td>${titleCell(r.bvid)}
-    <td>${spark(r.spark)}</td><td class="num">${total ? fmt(r.heat) : heatTxt(r.heat)}</td>${total ? `<td class="num">${fmt(r.base)}</td>` : ''}</tr>`).join('');
+function rankTable(s){
+  const pred = rtab === 'pred';
+  const rows = (s[rtab] || []).slice(0, TOPN);
+  const head = `<tr><th class="num">#</th><th>${L().thVideo}</th><th>${pred ? L().thP : L().thHeat}</th><th class="num">${pred ? L().thTrend : L().thDelta}</th></tr>`;
+  if (!rows.length){ $('rank').innerHTML = head + `<tr><td colspan="4" class="empty">${pred ? L().predNone : L().rankNone}</td></tr>`; return; }
+  const mx = pred ? 1 : Math.max(...rows.map(r => r.heat), 1e-9);
+  $('rank').innerHTML = head + rows.map((r, i) => {
+    let bar, last;
+    if (pred){
+      const hz = String(r.traj[r.traj.length - 1][0]);
+      bar = `<div class="hb"><div class="bar"><i style="width:${100*r.p}%"></i><b style="left:${100*MH[hz].cut}%"></b></div><span>${pct(r.p)}</span></div>`;
+      const tr = r.traj.length > 1 && pct(r.traj[0][1]) !== pct(r.p) ? `${pct(r.traj[0][1])} → ${pct(r.p)}` : `${r.traj[r.traj.length-1][0]} h`;
+      const oc = r.outcome ? ` <span class="delta ${r.outcome.hit ? 'up' : 'dn'}" title="${esc(L().hitTip(r.outcome.c72))}">${r.outcome.hit ? '✓' : '✗'}</span>` : '';
+      last = `<span class="delta">${tr}</span>${oc}`;
+    } else {
+      bar = `<div class="hb"><div class="bar"><i style="width:${100*r.heat/mx}%"></i></div><span>${rtab === 'total' ? fmt(r.heat) : heatTxt(r.heat)}</span></div>`;
+      last = deltaTxt(r.delta);
+    }
+    return `<tr class="pick${r.bvid === sel ? ' on' : ''}" data-b="${r.bvid}"><td class="num">${pred ? i + 1 : r.rank}</td>${titleCell(r.bvid)}<td>${bar}</td><td class="num">${last}</td></tr>`;
+  }).join('');
 }
-function predTable(rows){
-  $('pred').innerHTML = `<tr><th>${L().thTitle}</th><th>${L().thP}</th><th class="num">${L().thAge}</th><th>${L().thOut}</th></tr>` +
-    rows.map(r => {
-      const oc = r.outcome ? (r.outcome.hit ? L().ocHit(r.outcome.c72) : L().ocMiss(r.outcome.c72)) : L().ocWait;
-      return `<tr class="pick${r.bvid === sel ? ' on' : ''}" data-b="${r.bvid}">${titleCell(r.bvid)}
-        <td><div class="pbar"><i style="width:${100*r.p}%"></i><b style="left:${100*MH[String(r.traj[r.traj.length-1][0])].cut}%"></b></div>
-        <span class="small nw">${r.traj.map(([h, p]) => `${h}h ${p.toFixed(2)}`).join(' → ')}</span><br>
-        <span class="small">${r.src === 'batch' ? L().srcB : L().srcS}</span></td>
-        <td class="num">${ageTxt(r.age_h)}</td><td class="oc">${oc}</td></tr>`;
-    }).join('');
+
+// ---------- topics + feed ----------
+function topicsBox(s){
+  const ts = s.topics;
+  if (!ts.length){ topicSel = null; $('topics').innerHTML = `<div class="note">${s.t - T0 < 27*3600 ? L().tpWarm : L().tpNone}</div>`; return; }
+  if (topicSel && !ts.some(t => t.tok === topicSel)) topicSel = null;
+  const cur = ts.find(t => t.tok === topicSel);
+  $('topics').innerHTML = `<div class="chips">${ts.map(t => `<span class="chip${t.tok === topicSel ? ' on' : ''}" data-topic="${esc(t.tok)}">${esc(t.tok)}<small>z ${t.z} · ${t.n_videos}</small></span>`).join('')}</div>` +
+    (cur ? `<div class="vlist">${cur.videos.map(b => `<div data-b="${b}">${esc(VID[b].title)}</div>`).join('')}</div>` : `<div class="note" style="margin-top:6px">${L().tpPick}</div>`);
 }
-function topicsList(ts){
-  $('topics').innerHTML = ts.length ? ts.map(t => `<div class="topic"><span class="w">${esc(t.tok)}</span>
-    <span class="small">${L().tpRow(fmt(t.n), t.base, t.z, t.n_videos)}</span><br>
-    ${t.videos.map(b => `<span class="chip" data-b="${b}" title="${esc(VID[b].title)}">${esc(VID[b].title)}</span>`).join('')}</div>`).join('')
-    : `<div class="note">${view && view.t - T0 < 27*3600 ? L().tpWarm : L().tpNone}</div>`;
+function feedBox(s){
+  const es = s.entrants.slice(0, 5);
+  $('feed').innerHTML = es.length ? es.map(e => `<li data-b="${e.bvid}"><span class="when">${bj(e.t).slice(5)}</span>
+    <span class="tag ${e.type === 'late' ? 'late' : 'new'}" style="margin:0">${e.type === 'late' ? L().lateT : L().enNew}</span>
+    <span class="ttl">${esc(VID[e.bvid].title)}</span></li>`).join('') : `<li class="note">${L().enNone}</li>`;
 }
 
 // ---------- detail ----------
@@ -409,20 +500,18 @@ function offDetail(b, t){
   if (!d || d.entered > t) return null;
   const series = d.series.filter(r => r[0] <= t);
   let c = 0, dm = 0; series.forEach(r => { c += r[1]; dm += r[2]; });
-  const scores = (d.scores || []).filter(x => x.at <= t), last = scores[scores.length - 1];
+  const scores = (d.scores || []).filter(x => x.at <= t);
   const v = VID[b];
-  return {...d, t, series, c, d: dm, total_heat: 2*(v.base_c + c) + (v.base_d + dm),
-    rt_heat: rtHeat(series, t), p: last ? last.p : null, flag: last ? last.flag : null,
-    scores, outcome: (d.outcome && t >= v.pub + 72*3600) ? d.outcome : null,
-    keywords: null, ticker: null};
+  return {...d, t, series, c, d: dm, total_heat: 2*(v.base_c + c) + (v.base_d + dm), rt_heat: rtHeat(series, t),
+    scores, outcome: (d.outcome && t >= v.pub + 72*3600) ? d.outcome : null, ticker: null};
 }
 function rtHeat(series, t){
   let h = 0;
   for (const [we, c, d] of series){ const age = t - (we - 300); if (age > -600 && age < 3*3600) h += (2*c + d) * Math.pow(0.5, Math.max(age,0)/1800); }
   return h;
 }
-function drawTS(d){
-  const W = 560, H = 230, ml = 34, mr = 10, mt = 10, mb = 28, iw = W-ml-mr, ih = H-mt-mb;
+function tsSVG(d){
+  const W = 520, H = 190, ml = 34, mr = 8, mt = 8, mb = 24, iw = W-ml-mr, ih = H-mt-mb;
   const nh = Math.round((T1 - T0)/3600), C = new Array(nh).fill(0), D = new Array(nh).fill(0);
   for (const [we, c, dm] of d.series){ const i = Math.floor((we - 600 - T0)/3600); if (i >= 0 && i < nh){ C[i] += c; D[i] += dm; } }
   const nowI = Math.min(nh, Math.max(0, (d.t - T0)/3600));
@@ -431,8 +520,7 @@ function drawTS(d){
   let g = '';
   [0, .5, 1].forEach(f => { const v = ymax*f/1.1; g += `<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--grid')}"/>
     <text x="${ml-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="${css('--muted')}">${Math.round(v)}</text>`; });
-  for (let dd = 0; dd <= 14; dd += 2){ const xi = x(dd*24);
-    g += `<text x="${xi}" y="${H-8}" text-anchor="middle" font-size="12" fill="${css('--muted')}">${bjd(T0 + dd*86400)}</text>`; }
+  for (let dd = 0; dd <= 14; dd += 2) g += `<text x="${x(dd*24)}" y="${H-6}" text-anchor="${dd === 14 ? 'end' : dd === 0 ? 'start' : 'middle'}" font-size="12" fill="${css('--muted')}">${bjd(T0 + dd*86400)}</text>`;
   g += `<rect x="${x(nowI)}" y="${mt}" width="${Math.max(0, x(nh)-x(nowI))}" height="${ih}" fill="${css('--grid')}" opacity=".45"/>`;
   const pub = (VID[d.bvid].pub - T0)/3600;
   if (pub > 0) g += `<line x1="${x(pub)}" x2="${x(pub)}" y1="${mt}" y2="${mt+ih}" stroke="${css('--axis')}"/>`;
@@ -442,73 +530,83 @@ function drawTS(d){
   g += `<line x1="${x(nowI)}" x2="${x(nowI)}" y1="${mt}" y2="${mt+ih}" stroke="${css('--ink2')}" stroke-dasharray="4 3"/>`;
   g += `<line id="xh" x1="0" x2="0" y1="${mt}" y2="${mt+ih}" stroke="${css('--axis')}" visibility="hidden"/>`;
   g += `<rect x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="transparent" id="tsHit"/>`;
-  $('ts').innerHTML = g;
-  const hit = $('tsHit'), tip = $('tip');
-  hit.onmousemove = e => { const r = $('ts').getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
-    const i = Math.floor((px - ml) / iw * nh); if (i < 0 || i >= Math.floor(nowI)) { tip.style.display = 'none'; $('xh').setAttribute('visibility','hidden'); return; }
-    $('xh').setAttribute('x1', x(i+.5)); $('xh').setAttribute('x2', x(i+.5)); $('xh').setAttribute('visibility','visible');
-    tip.innerHTML = L().tsTip(T0 + i*3600, C[i], D[i]); tip.style.display = 'block';
-    tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 10) + 'px'; };
-  hit.onmouseleave = () => { tip.style.display = 'none'; $('xh').setAttribute('visibility','hidden'); };
+  return {svg: `<svg id="ts" viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`, bind(){
+    const hit = $('tsHit');
+    hit.onmousemove = e => { const r = $('ts').getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+      const i = Math.floor((px - ml) / iw * nh);
+      if (i < 0 || i >= Math.floor(nowI)) { hideTip(); $('xh').setAttribute('visibility','hidden'); return; }
+      $('xh').setAttribute('x1', x(i+.5)); $('xh').setAttribute('x2', x(i+.5)); $('xh').setAttribute('visibility','visible');
+      showTip(L().tsTip(T0 + i*3600, C[i], D[i]), e.clientX, e.clientY); };
+    hit.onmouseleave = () => { hideTip(); $('xh').setAttribute('visibility','hidden'); };
+  }};
+}
+function probBlock(d, v){
+  const sc = d.scores || [];
+  if (!sc.length) return `<div class="note">${L().pNone(v.late ? (d.entered - v.pub)/3600 : 0)}</div>`;
+  const by = Object.fromEntries(sc.map(x => [x.h, x])), last = sc[sc.length - 1];
+  const head = sc.length > 1 && pct(sc[0].p) !== pct(last.p) ? `${pct(sc[0].p)} → ${pct(last.p)}` : pct(last.p);
+  const rows = HS.map(h => { const x = by[h];
+    if (!x) return `<span>${h} h</span><div class="bar"></div><span class="p small">${d.t >= v.pub + h*3600 + 900 ? L().pSkip : L().pWait}</span>`;
+    return `<span>${h} h</span><div class="bar"><i style="width:${100*x.p}%"></i><b style="left:${100*MH[String(h)].cut}%"></b></div><span class="p">${pct(x.p)}</span>`; }).join('');
+  const oc = d.outcome ? `<div class="small" style="margin-top:4px;color:${d.outcome.hit ? 'var(--good)' : 'var(--ink2)'}">${L().outcome(d.outcome)}</div>` : '';
+  return `<div class="headline">${head}</div><div class="ph">${rows}</div><div class="small" style="margin-top:4px">${last.src === 'batch' ? L().srcB : L().srcS}</div>${oc}`;
 }
 let playerFor = null;
 function renderDetail(d){
   const b = sel, v = VID[b];
   $('dTitle').textContent = v.title;
-  $('dMeta').innerHTML = L().dMeta(v) + ' · ' + tags(v);
+  $('dMeta').innerHTML = L().dMeta(v) + lateTag(v);
   if (playerFor !== b){ playerFor = b; $('player').src = `https://player.bilibili.com/player.html?bvid=${b}&autoplay=0&high_quality=1&danmaku=0`; }
-  if (!d){ $('dKv').innerHTML = `<span></span><span>${L().notYet}</span>`; $('ts').innerHTML = ''; $('kw').innerHTML = ''; $('ticker').innerHTML = ''; return; }
-  const age = (d.t - v.pub)/3600, enterAge = (d.entered - v.pub)/3600;
+  if (!d){ $('dBody').innerHTML = `<div class="note">${L().notYet}</div>`; return; }
+  const ts = tsSVG(d);
   const kv = [[L().kRt, heatTxt(d.rt_heat)], [L().kTot, fmt(d.total_heat)], [L().kStream, L().cd(d.c, d.d)]];
   if (v.late) kv.push([L().kBase, L().cd(v.base_c, v.base_d)]);
-  kv.push([L().kEnter, bj(d.entered)]);
-  const sc = d.scores || [], ls = sc[sc.length - 1];
-  kv.push([L().kP, ls ? `${sc.map(x => `${x.h}h ${x.p.toFixed(2)}${x.flag ? ' ▲' : ''}`).join(' → ')} · ${ls.src === 'batch' ? L().srcB : L().srcS}` : L().noScore(v.late ? enterAge : 0)]);
-  if (ls) kv.push([L().kFeat, `${ls.h}h: ${L().feat(ls.raw)}`]);
-  if (LIVE && d.final_windows != null) kv.push([L().kFinal, fmt(d.final_windows)]);
-  if (d.outcome) kv.push([L().thOut, d.outcome.hit ? L().ocHit(d.outcome.c72) : L().ocMiss(d.outcome.c72)]);
-  $('dKv').innerHTML = kv.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
-  drawTS(d);
-  if (!d.keywords){ $('kw').innerHTML = `<span class="note">${L().kwOff}</span>`; }
-  else if (!d.keywords.length){ $('kw').innerHTML = `<span class="note">${L().kwNone}</span>`; }
-  else { const mx = d.keywords[0][1];
-    $('kw').innerHTML = d.keywords.map(([w, n]) => `<span>${esc(w)}</span><div class="bar" style="width:${100*n/mx}%"></div><span class="small">${n}</span>`).join(''); }
-  if (!d.ticker){ $('ticker').innerHTML = `<li class="note">${L().tkOff}</li>`; }
-  else $('ticker').innerHTML = d.ticker.length ? d.ticker.map(x => `<li><span class="tag ${x.k === 'comment' ? 'new' : ''}">${x.k === 'comment' ? L().tagC : L().tagD}</span>
-    <span class="small">${bj(x.et).slice(5)}</span> ${esc(x.x)}</li>`).join('') : `<li class="note">${L().tkNone}</li>`;
+  kv.push([L().kEnter, bj(d.entered).slice(5)]);
+  let tick = '';
+  if (d.ticker && d.ticker.length) tick = `<div class="sec">${L().latest}</div><ul class="ticker">${d.ticker.slice(0, 4).map(x =>
+    `<li><span class="small">${bj(x.et).slice(11)}</span> ${esc(x.x)}</li>`).join('')}</ul>`;
+  $('dBody').innerHTML = `<div class="sec">${L().secP}</div>${probBlock(d, v)}
+    <div class="sec">${L().secTs}</div>
+    <div class="legend"><span><i style="background:var(--s1)"></i>${L().comments}</span><span><i style="background:var(--s2)"></i>${L().danmaku}</span></div>
+    ${ts.svg}<div class="kv">${kv.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>${tick}`;
+  ts.bind();
 }
 
-// ---------- main render ----------
-function render(s){
-  view = s;
-  const t = s.t;
-  if (!pinned || !sel) sel = s.rt.length ? s.rt[0].bvid : (sel || DATA.videos[0].bvid);  // follow the #1 video until the user picks one
-  $('clock').innerHTML = LIVE ? L().clockLive(t, s.batch_id, Math.max(0, Math.round(Date.now()/1000 - (s.updated || Date.now()/1000))))
-                              : L().clockOff(t, k + 1);
-  $('tV').textContent = s.n_seen; $('tVd').innerHTML = L().tVd(s.n_new, s.n_late, s.n_videos);
-  $('tE').textContent = fmt(s.events_ok); $('tEd').innerHTML = L().tEd(s.batch_ok);
-  const ps = s.pred_stats;
-  $('tP').textContent = ps.flagged; $('tPd').innerHTML = L().tPd(ps.flagged_resolved, ps.flagged_hit, ps.scored);
-  $('tT').textContent = s.topics.length; $('tTd').innerHTML = L().tTd;
-  rankTable('rt', s.rt, false); rankTable('tot', s.total, true);
-  $('prNote').innerHTML = L().prNote(M); predTable(s.pred); topicsList(s.topics);
-  const lag = s.watermark ? Math.round((t - s.watermark)/60) : 0;
+// ---------- system view ----------
+function pipeBox(s){
+  const lag = s.watermark ? Math.round((s.t - s.watermark)/60) : 0;
   const pipe = [[L().pBatch, '#' + s.batch_id], [L().pOk, fmt(s.batch_ok)], [L().pRate, L().rate(s.input_rps)],
     [L().pState, fmt(s.state_rows)], [L().pWm, s.watermark ? L().wmVal(bj(s.watermark).slice(5), lag) : '–'],
     [L().pLate, fmt(s.late_dropped)], [L().pDup, fmt(s.dup_dropped)], [L().pBad, fmt(s.bad_dropped)]];
   if (LIVE) pipe.push([L().pFinal, s.win_final ? L().finalVal(fmt(s.win_final), bj(s.win_final_upto).slice(5)) : '–'],
                       [L().pWinState, fmt(s.win_state_rows || 0)]);
   $('pipe').innerHTML = pipe.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
-  $('feed').innerHTML = s.entrants.length ? s.entrants.map(e => `<li data-b="${e.bvid}"><span class="small">${bj(e.t).slice(5)}</span>
-    <span class="tag ${e.type === 'late' ? '' : 'new'}">${e.type === 'late' ? L().enLate : L().enNew}</span><span class="ttl">${esc(VID[e.bvid].title)}</span></li>`).join('')
-    : `<li class="note">${L().enNone}</li>`;
+  $('mStream').innerHTML = L().mStream(s.pred_stats);
+}
+
+// ---------- main render ----------
+function render(s){
+  view = s;
+  const t = s.t;
+  if (!pinned || !sel) sel = s.rt.length ? s.rt[0].bvid : (sel || DATA.videos[0].bvid);  // follow #1 until the user picks a video
+  $('clock').innerHTML = LIVE ? L().clockLive(t, s.batch_id, Math.max(0, Math.round(Date.now()/1000 - (s.updated || Date.now()/1000))))
+                              : L().clockOff(t, k + 1);
+  pipeBox(s);
+  if (VIEW !== 'radar') return;
+  $('tV').textContent = s.n_seen;
+  $('tE').textContent = fmt(s.last_hour ?? 0);
+  $('tP').textContent = s.pred_stats.flagged;
+  $('tT').textContent = s.topics.length;
+  rankTable(s); topicsBox(s); feedBox(s);
   renderDetail(LIVE ? (detailLive && detailLive.bvid === sel ? detailLive : null) : offDetail(sel, t));
 }
 document.addEventListener('click', e => {
+  const tp = e.target.closest('[data-topic]');
+  if (tp){ topicSel = topicSel === tp.dataset.topic ? null : tp.dataset.topic; if (view) topicsBox(view); return; }
   const el = e.target.closest('[data-b]');
   if (!el) return;
   sel = el.dataset.b; pinned = true; detailLive = null;
-  if (LIVE) pollDetail(); if (view) render(view);
+  if (LIVE) pollDetail().then(() => view && render(view)); else if (view) render(view);
 });
 
 // ---------- offline ----------
@@ -536,7 +634,7 @@ async function poll(){
 
 applyStatic();
 if (LIVE){ poll(); setInterval(poll, 1000); }
-else go(0);
+else go(Math.min(N - 1, 70));  // open on day 3 so every card has content; Restart goes to hour 0
 </script>
 </body>
 </html>
