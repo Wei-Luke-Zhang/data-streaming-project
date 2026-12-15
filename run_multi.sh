@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Multi-video live demo: Kafka (Docker) -> Spark Structured Streaming -> out/live/multi/ -> radar_multi.html?live
-# Usage: ./run_multi.sh [SPEED]   (simulated seconds per real second; default 2400 => 14 days in ~8.5 min)
+# Heat radar live demo: Kafka (Docker) -> Spark Structured Streaming -> out/live/multi/ -> radar_multi.html?live
+# Usage: ./run_multi.sh [SPEED]   (simulated seconds per real second; default 2400 => 29 days in ~17 min)
 set -euo pipefail
 cd "$(dirname "$0")"
 SPEED="${1:-2400}"
@@ -12,12 +12,12 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 PORT=8766  # the one-video demo uses 8765
 
 # batch layer (once): stream set, baselines, training data, model, offline page
-"$PY" -c "import sys, paths; f = paths.DATA / 'videos.json'; f.exists() or sys.exit(f'missing {f}: shared data folder not found')"
+[ -f "$("$PY" -c 'import paths; print(paths.RADAR / "videos.json")')" ] || "$PY" src/prepare_multi.py
 [ -f out/cache/model.json ] || "$PY" src/train_predictor.py
 [ -f out/radar_multi.html ] || "$PY" src/page_multi.py
 
 "$DOCKER" compose up -d --wait
-for t in bili.multi.comments bili.multi.danmaku bili.multi.dead_letter; do
+for t in bili.multi.comments bili.multi.dead_letter; do
   "$DOCKER" exec bili-radar-broker-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9094 \
     --create --if-not-exists --topic "$t" --partitions 3 --replication-factor 1 >/dev/null
 done

@@ -6,19 +6,15 @@ M2 IASO, Data Streaming, 2026–2027.
 
 ## Purpose
 
-Bilibili creators and viewers only see a video's totals after the fact. This project replays the comments and danmaku (bullet comments) of Bilibili videos as a live stream and turns them into a heat radar that updates every two seconds:
+Bilibili creators and viewers only see a video's totals after the fact. This project replays the comments of Bilibili's music zone as a live stream (Kafka → Spark Structured Streaming) and turns them into one heat radar with three levels, like a real platform's dashboard:
 
-- interaction counts in 10-minute event-time windows;
-- "highlight" moments inside the video, from danmaku positions;
-- top keywords of the last hour;
-- rising and cooling alerts.
+- **Platform:** comments per hour, active videos and uploaders, new uploads, real-time and total rankings of videos and uploaders, rising topics, and videos that just entered the radar.
+- **Uploader (UP主):** heat summed over the uploader's videos, their videos on the radar, hourly activity, and their track record from earlier videos.
+- **Video:** hourly comments, real-time and total heat, an early-hit probability re-scored at 1, 2 and 6 hours after publish, and keywords.
 
-A second dashboard (`radar_multi.html`, built from `web/template_multi.html`) tracks many videos at once:
+One stream feeds all three levels: each comment updates its video, the video's uploader and the platform totals. The dashboard is `radar_multi.html`, built from `web/template_multi.html`; the public copy is on the website.
 
-- videos enter the radar on their first event: new uploads, and older videos that are picked up midway (their history comes from the batch layer);
-- a real-time heat ranking (decayed, last 3 hours) and a total heat ranking (since publish);
-- an early-hit predictor that re-scores each video at 1, 2 and 6 hours after publish;
-- rising topics: keyword bursts across videos.
+A smaller single-video demo (`run_single.sh`, comments and danmaku of one video) shows the streaming basics in isolation: 10-minute windows, highlights from danmaku positions, keywords and burst alerts.
 
 ## Repository layout
 
@@ -29,14 +25,17 @@ code/
 ├── requirements.txt  .env.example
 ├── src/
 │   ├── paths.py  replay_engine.py                shared: folders, simulated arrivals, hashing, tokens
-│   ├── prepare_single.py  prepare_multi.py       batch layer: full crawl → ../data (data owner only)
+│   ├── prepare_multi.py                          batch layer for the radar: ../data/music_comments → ../data/radar
+│   ├── prepare_single.py  prepare_music*.py      exports from the full crawl → ../data (data owner only)
 │   ├── producer_single.py  producer_multi.py     replay producers → Kafka
 │   ├── spark_single.py  spark_multi.py           Spark Structured Streaming jobs
-│   ├── multi_core.py                             multi-video state: rankings, predictions, rising topics
+│   ├── multi_core.py                             radar state: video, uploader and platform levels
 │   ├── train_predictor.py                        early-hit model (logistic regression, time split)
 │   └── page_single.py  page_multi.py             build the dashboards (offline replay + live shell)
 ├── web/
 │   └── template_single.html  template_multi.html dashboard templates
+├── docs/                         GitHub Pages site (index.html by hand, radar.html generated)
+├── update_site.sh                rebuild docs/ and publish
 └── out/                          generated, never committed: cache/model.json, live/ (Spark state),
                                   recordings/, replay_demo.html, radar_multi.html
 ```
@@ -61,33 +60,35 @@ spark_single.py ◄──────────────┘
 - Late, duplicate and state-size numbers on the page come from Spark's `StreamingQueryProgress`.
 - The page has a 中文 / EN toggle.
 
-### Multi-video radar
+### Heat radar (three levels)
 
 ```
-prepare_multi.py   batch layer: stream set, history of late entrants, training table → ../data/
-train_predictor.py logistic regression (time split) → out/cache/model.json
-producer_multi.py ──► Kafka bili.multi.comments / bili.multi.danmaku (key = bvid) ──► spark_multi.py
-  ├─ query "dlq":     validation → bili.multi.dead_letter
-  ├─ query "radar":   watermark + dedupe → foreachBatch → multi_core.MultiRadar (provisional counts,
-  │                   rankings, predictions at 1 h / 2 h / 6 h, rising topics)
-  └─ query "windows": watermark + dedupe → groupBy(window(ts, 10 min), bvid), append mode
-                      → final counts of closed windows replace the provisional ones
-                    → out/live/multi/state.json + out/live/multi/v/<bvid>.json ◄── radar_multi.html?live
+prepare_multi.py   batch layer: replay set, uploader ids, history of older videos, training table → ../data/radar/
+train_predictor.py logistic regression per horizon (time split) → out/cache/model.json
+producer_multi.py ──► Kafka bili.multi.comments (key = bvid) ──► spark_multi.py
+  ├─ query "dlq":       validation → bili.multi.dead_letter
+  ├─ query "radar":     watermark + dedupe → foreachBatch → multi_core.MultiRadar
+  │                     (video, uploader and platform state; provisional counts)
+  ├─ query "windows":   watermark + dedupe → groupBy(window(ts, 10 min), bvid), append mode
+  │                     → final video windows replace the provisional counts
+  └─ query "uploaders": watermark + dedupe → stream-static join (bvid → uploader id)
+                        → groupBy(window(ts, 1 h), uid), append mode → final uploader-hours
+  → out/live/multi/state.json, v/<bvid>.json, u/<uid>.json ◄── radar_multi.html?live
 page_multi.py      same MultiRadar with a pure-Python micro-batcher → out/radar_multi.html
 ```
 
-- Replay window: 14 days from 2020-02-07 (Beijing time); 95 videos (78 new, 17 late entrants).
-- Heat = 2 × comments + 1 × danmaku. Real-time heat decays with a 30-minute half-life.
-- The predictor re-scores each video at 1 h, 2 h and 6 h after publish. Its label uses comments only, because the danmaku archive is truncated more for popular videos; `out/cache/model.json` compares it with a volume-only model.
-- Rising topics: mentions in the last 3 hours against the previous 24 hours, z = (now − base) / √(base + 1).
+- Replay window: February 2020 (29 days, Beijing time), music zone, comments only. 3,608 videos (2,277 uploaded during the month, 1,331 older ones from the 30 days before), 2,230 uploaders, 187,335 comments. Change the window with `python3 src/prepare_multi.py --start 2020-03-01 --days 31` (the export covers videos published January to March 2020).
+- Heat counts comments only. Real-time heat: each comment counts 1 and its weight halves every 30 minutes. Uploader heat is the sum over the uploader's videos.
+- The predictor is trained on every music-zone video with comments outside the replay period (all years, 42,512 in total): 11,868 videos published before the lookback period for training, 26,046 published after the window for testing. It re-scores each video at 1 h, 2 h and 6 h after publish; `out/cache/model.json` compares it with a model on comment volume alone, which is almost as good.
+- Rising topics: mentions in the last 3 hours against the previous 24 hours, z = (now − base) / √(base + 1), z ≥ 3, in at least 3 videos.
 
 ## Website (GitHub Pages)
 
 The public site is https://wei-luke-zhang.github.io/data-streaming-project/, served from `docs/` on branch `wei`:
 
 - `docs/index.html`: landing page, edited by hand.
-- `docs/radar.html`: the multi-video radar, generated with no comment text and no uploader field.
-- `docs/single.html`: the single-video replay, generated from a recorded Spark run (`out/recordings/spark_run.json`).
+- `docs/radar.html`: the three-level radar (`python3 src/page_multi.py --public`): no comment text, and uploaders shown by a numeric id instead of their name.
+- `docs/single.html`: the single-video replay, built by `src/build_pages.py` from a recorded Spark run (`out/recordings/spark_run.json`), with comment and danmaku text removed.
 
 **Rule: the site is updated every time the work changes.** After any change to the pipeline, the templates or the data, run
 
@@ -106,9 +107,8 @@ Both partners share one Dropbox folder that holds the data and a single checkout
 ```
 Data Streaming Project/
 ├── data/                       shared inputs (not in git)
-│   ├── stream_events.parquet   comments + danmaku of the 95 replay videos, 2020-02-07 to 02-20
-│   ├── train_features.parquet  early features and 72 h label of 3,244 other videos (predictor training)
-│   ├── videos.json             metadata of the replay videos
+│   ├── radar/                  inputs of the radar, built by src/prepare_multi.py from music_comments/
+│   │                           (videos.json, stream_events.parquet, train_features.parquet)
 │   ├── single_video/<BVID>/    one video for the single-video demo (meta.json, comments, danmaku)
 │   ├── music/                  984 music-zone videos with all their comments and danmaku (see music/README.md)
 │   └── music_comments/         comments only: 7,146 music videos of Jan–Mar 2020 (771,654 comments) + early features of all 42,512 music videos
@@ -152,18 +152,18 @@ python3 src/page_single.py BV15Z4y15751
 
 Then open `out/replay_demo.html`.
 
-Multi-video radar, live (trains the predictor on the first run):
+Heat radar, live (builds the batch layer and trains the predictor on the first run):
 
 ```bash
 ./run_multi.sh 2400
 ```
 
-Then open `http://127.0.0.1:8766/radar_multi.html?live`. The multi-video radar uses its own topics and port, so it can run next to `run_single.sh`. `SPEED` 2400 replays 14 days in about 8.5 minutes.
+Then open `http://127.0.0.1:8766/radar_multi.html?live`. The radar uses its own topics and port, so it can run next to `run_single.sh`. `SPEED` 2400 replays the 29 days in about 17 minutes.
 
-Multi-video radar, offline:
+Heat radar, offline:
 
 ```bash
-python3 src/train_predictor.py && python3 src/page_multi.py
+python3 src/prepare_multi.py && python3 src/train_predictor.py && python3 src/page_multi.py
 ```
 
 Then open `radar_multi.html` through a local server (`python3 -m http.server 8765 --directory out`); the file is too large for some viewers to open directly.

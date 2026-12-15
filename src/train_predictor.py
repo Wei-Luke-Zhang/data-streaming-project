@@ -6,12 +6,11 @@ video at 1 h, 2 h and 6 h after publish, so its probability updates as data arri
 Each horizon is compared with a volume-only model (log comments so far), which is the
 honest baseline: early volume alone already ranks videos well. The full model adds the
 shape of early engagement (replies, length, growth in the last third of the horizon,
-comments per commenter, danmaku density) and the uploader's track record.
+comments per commenter) and the uploader's track record.
 
+Data: every music-zone video with comments (data/radar/train_features.parquet, all years).
 Time split: train on videos published before the replay lookback period, test on videos
-published after the replay window; stream videos are in neither set. The label uses
-comments only: the danmaku archive is truncated more for popular videos, so danmaku
-enter only as a (biased) feature, never as the label.
+published after the replay window; stream videos are in neither set.
 
 Writes out/cache/model.json. Usage: python src/train_predictor.py
 """
@@ -24,21 +23,21 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-from paths import CACHE, DATA  # noqa: E402
+from paths import CACHE, RADAR as DATA  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TOP_SHARE = 0.10
 L2 = 1.0
 N_CATS = 6
-RAW = ("c", "u", "rep", "len", "last", "d")
+RAW = ("c", "u", "rep", "len", "last")
 
 NAMES = ["log comments so far", "log commenters so far", "reply share", "log mean comment length",
-         "share in last third of horizon", "comments per commenter", "log danmaku per video minute",
+         "share in last third of horizon", "comments per commenter",
          "log duration (min)", "uploader track record", "uploader has history", "evening upload (18-24 h)"]
 
 
 def features(raw, meta, cats):
-    """raw: counts observed up to the horizon (c, u, rep, len, last, d); meta: video attributes.
+    """raw: counts observed up to the horizon (c, u, rep, len, last); meta: video attributes.
     The same function runs offline (training) and online (stream scoring)."""
     c, u = raw["c"], raw["u"]
     dur_min = max((meta.get("duration") or 0) / 60, 0.5)
@@ -47,7 +46,6 @@ def features(raw, meta, cats):
          math.log1p(raw["len"] / c) if c else 0.0,
          raw["last"] / c if c else 1 / 3,
          c / u if u else 1.0,
-         math.log1p(raw["d"] / dur_min),
          math.log1p(dur_min),
          meta.get("author_prior") or 0.0,
          1.0 if (meta.get("author_n") or 0) > 0 else 0.0,

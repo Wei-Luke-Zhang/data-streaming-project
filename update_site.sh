@@ -10,9 +10,9 @@ cd "$(dirname "$0")"
 PY="${PY:-python3}"
 export PYTHONPATH="$PWD/src"
 
-"$PY" src/page_multi.py --public                       # docs/radar.html (no comment text, no uploader field)
-if [ -f out/recordings/spark_run.json ] && [ -f src/build_pages.py ]; then
-  "$PY" src/build_pages.py                             # docs/single.html from a recorded Spark run
+"$PY" src/page_multi.py --public   # docs/radar.html: no comment text, uploaders by id only
+if [ -f out/recordings/spark_run.json ]; then
+  "$PY" src/build_pages.py         # docs/single.html: one recorded Spark run, comment and danmaku text removed
 else
   echo "skip docs/single.html: no recorded run in out/recordings/"
 fi

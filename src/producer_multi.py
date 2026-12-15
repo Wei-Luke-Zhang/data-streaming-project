@@ -1,4 +1,4 @@
-"""Multi-video replay producer: 14 days of comments and danmaku for the whole stream set.
+"""Heat-radar replay producer: the comments of the whole stream set over the replay window.
 
 Sends exactly the sequence page_multi.py replays (same arrival delays, duplicates and
 corrupted records), keyed by bvid so one video's events stay in one partition.
@@ -16,7 +16,7 @@ from kafka import KafkaProducer
 from multi_core import load_inputs
 from page_multi import stream
 
-TOPIC = {"comment": "bili.multi.comments", "danmaku": "bili.multi.danmaku"}  # separate from the one-video demo
+TOPIC = {"comment": "bili.multi.comments"}  # separate from the one-video demo
 
 
 def main():

@@ -3,6 +3,7 @@
 ROOT   the code folder (repo root): .env, web/ (page templates), out/ (generated, never committed).
 DATA   shared inputs, one folder for both partners (default: ../data next to the code folder;
        override with PROJECT_DATA_DIR in .env). Never committed.
+RADAR  DATA/radar: batch-layer output for the radar (prepare_multi.py).
 OUT    this checkout's own outputs: cache/ (trained model), live/ (Spark state the pages poll),
        recordings/, and the generated pages. Served as the web root by run_single.sh / run_multi.sh.
 RAW    the full coauthored crawl, needed only by prepare_multi.py and prepare_single.py
@@ -38,3 +39,4 @@ RAW = _dir(os.environ["BILI_DATA_DIR"]) if os.environ.get("BILI_DATA_DIR") else 
 CRAWL = RAW / "audience_migration_crawl/20260718" if RAW else None
 MASTER = RAW / "analysis_ready/ugc_canonical_v2_20261104_r12/profile_video_master_v2.parquet" if RAW else None
 SINGLE = DATA / "single_video"
+RADAR = DATA / "radar"  # inputs of the multi-video radar, written by prepare_multi.py

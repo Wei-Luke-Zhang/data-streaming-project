@@ -1,12 +1,14 @@
-"""Spark Structured Streaming job for the multi-video radar (live mode).
+"""Spark Structured Streaming job for the heat radar (live mode): one comment stream, three levels.
 
-Kafka (bili.multi.comments, bili.multi.danmaku; key = bvid)
-  -> from_json + J1 validation -> invalid rows to bili.multi.dead_letter          (query "dlq")
+Kafka (bili.multi.comments; key = bvid)
+  -> from_json + validation -> invalid rows to bili.multi.dead_letter                 (query "dlq")
   -> withWatermark(15 min) + dropDuplicatesWithinWatermark(eid)
-       -> query "radar":   foreachBatch: MultiRadar (rankings, predictions, rising topics; provisional counts)
-       -> query "windows": groupBy(window(ts, 10 min), bvid) in append mode: Spark finalizes each window once
-                           the watermark passes its end; MultiRadar replaces the provisional counts with these
-  -> out/live/multi/state.json + out/live/multi/v/<bvid>.json  (polled by radar_multi.html?live)
+       -> query "radar":     foreachBatch: MultiRadar (video, uploader and platform state; provisional counts)
+       -> query "windows":   groupBy(window(ts, 10 min), bvid) in append mode: Spark finalizes each video
+                             window once the watermark passes its end; these replace the provisional counts
+       -> query "uploaders": stream-static join with the uploader table (bvid -> uploader id), then
+                             groupBy(window(ts, 1 h), uid) in append mode: final comments per uploader-hour
+  -> out/live/multi/state.json, v/<bvid>.json, u/<uid>.json  (polled by radar_multi.html?live)
 
 Late, duplicate and state-size numbers come from Spark's StreamingQueryProgress.
 Usage: python src/spark_multi.py
@@ -17,6 +19,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -24,6 +27,7 @@ import uuid
 from pathlib import Path
 
 os.environ.setdefault("JAVA_HOME", "/opt/homebrew/opt/openjdk@17")
+os.environ.setdefault("PYSPARK_PYTHON", sys.executable)  # Python workers (the uploader table) must match the driver
 
 from pyspark.sql import SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
@@ -51,18 +55,23 @@ class Live:
         self.lock = threading.Lock()
         self.seen_progress = set()
 
-    def publish(self, status, bvids=()):
-        write_json(OUT / "state.json", {**self.radar.snapshot(status), "updated": time.time()})
-        for b in bvids:
+    def publish(self, status, bvids=(), uids=()):
+        s = self.radar.snapshot(status)
+        write_json(OUT / "state.json", {**s, "hourly": self.radar.platform_hourly(), "updated": time.time()})
+        for b in set(bvids) | {r["b"] for r in s["rt"][:5]}:
             d = self.radar.detail(b)
             if d:
                 write_json(OUT / "v" / f"{b}.json", d)
+        for u in set(uids) | {r["u"] for r in s["urt"][:5]}:
+            d = self.radar.uploader(u)
+            if d:
+                write_json(OUT / "u" / f"{u}.json", d)
 
     def on_batch(self, rows, batch_id):
         with self.lock:
             self.radar.update(rows, batch_id)
-            touched = {r.bvid for r in rows} | {r["bvid"] for r in self.radar.snapshot()["rt"][:5]}
-            self.publish("running", touched)
+            bvids = {r.bvid for r in rows if r.bvid in self.radar.v}
+            self.publish("running", bvids, {self.radar.v[b].uid for b in bvids})
 
     def absorb(self, progress, query):
         with self.lock:
@@ -74,6 +83,8 @@ class Live:
                 self.seen_progress.add(key)
                 if query == "windows":
                     r.win_state_rows = sum(int(op.get("numRowsTotal", 0)) for op in p.get("stateOperators", []))
+                if query == "uploaders":
+                    r.up_state_rows = sum(int(op.get("numRowsTotal", 0)) for op in p.get("stateOperators", []))
                 if query != "radar":
                     continue
                 for op in p.get("stateOperators", []):
@@ -104,7 +115,7 @@ def main():
 
     raw = (spark.readStream.format("kafka")
            .option("kafka.bootstrap.servers", a.bootstrap)
-           .option("subscribe", "bili.multi.comments,bili.multi.danmaku")
+           .option("subscribe", "bili.multi.comments")
            .option("startingOffsets", a.starting_offsets)
            .option("failOnDataLoss", "false")
            .load())
@@ -114,7 +125,7 @@ def main():
     reason = (F.when(F.col("r").isNull() | F.col("r.eid").isNull(), "malformed_json")
               .when(F.col("r.event_time").isNull(), "missing_event_time")
               .when(F.col("r.bvid").isNull(), "missing_bvid")
-              .when(~F.col("r.kind").isin("comment", "danmaku"), "bad_kind"))
+              .when(F.col("r.kind") != "comment", "bad_kind"))
     parsed = parsed.withColumn("reason", reason)
 
     live = Live()
@@ -151,9 +162,8 @@ def main():
 
     # query 3: Spark's own event-time window aggregation (final counts per closed window)
     windows = (clean.groupBy(F.window("ts", "10 minutes"), "bvid")
-               .agg(F.sum((F.col("kind") == "comment").cast("int")).alias("n_comment"),
-                    F.sum((F.col("kind") == "danmaku").cast("int")).alias("n_danmaku"))
-               .select("bvid", F.unix_timestamp(F.col("window.start")).alias("w_start"), "n_comment", "n_danmaku"))
+               .agg(F.count("*").alias("n_comment"))
+               .select("bvid", F.unix_timestamp(F.col("window.start")).alias("w_start"), "n_comment"))
 
     def to_windows(df, batch_id):
         rows = df.collect()
@@ -164,6 +174,23 @@ def main():
              .option("checkpointLocation", str(ckpt / "windows"))
              .trigger(processingTime=a.trigger).start())
 
+    # query 4: uploader level. Stream-static join with the batch layer's uploader table, then Spark's own
+    # hourly window aggregation per uploader (final once the watermark passes the end of the hour)
+    dim = spark.createDataFrame([(b, m["uid"]) for b, m in live.radar.meta.items()], "bvid string, uid string")
+    uploaders = (clean.join(F.broadcast(dim), "bvid")
+                 .groupBy(F.window("ts", "1 hour"), "uid")
+                 .agg(F.count("*").alias("n_comment"))
+                 .select("uid", F.unix_timestamp(F.col("window.start")).alias("h_start"), "n_comment"))
+
+    def to_uploaders(df, batch_id):
+        rows = df.collect()
+        with live.lock:
+            live.radar.final_uploaders(rows)
+
+    q_up = (uploaders.writeStream.queryName("uploaders").outputMode("append").foreachBatch(to_uploaders)
+            .option("checkpointLocation", str(ckpt / "uploaders"))
+            .trigger(processingTime=a.trigger).start())
+
     print(f"[spark] running; checkpoint={ckpt}; writing {OUT}", flush=True)
     last = None
     try:
@@ -172,21 +199,24 @@ def main():
             live.absorb(q_radar.recentProgress, "radar")
             live.absorb(q_dlq.recentProgress, "dlq")
             live.absorb(q_win.recentProgress, "windows")
+            live.absorb(q_up.recentProgress, "uploaders")
             with live.lock:
                 r = live.radar
                 if r.v:
                     live.publish("running")
-                now = (r.events_ok, r.late, r.dup, r.bad, r.win_final)
+                now = (r.events_ok, r.late, r.dup, r.bad, r.win_final, r.up_final_n)
             if now != last:
                 last = now
-                print(f"[spark] batch={r.batch_id} videos={len(r.v)} ok={r.events_ok} late={r.late} dup={r.dup} "
-                      f"bad={r.bad} windows_final={r.win_final} sim=+{(r.sim_now - r.t0) / 86400:.2f}d", flush=True)
+                print(f"[spark] batch={r.batch_id} videos={len(r.v)} uploaders={len(r.by_up)} ok={r.events_ok} "
+                      f"late={r.late} dup={r.dup} bad={r.bad} windows_final={r.win_final} up_hours_final={r.up_final_n} "
+                      f"rate={r.input_rps}/s sim=+{(r.sim_now - r.t0) / 86400:.2f}d", flush=True)
     finally:
         with live.lock:
-            live.publish("stopped", list(live.radar.v))
+            live.publish("stopped", list(live.radar.v), list(live.radar.by_up))
         q_radar.stop()
         q_dlq.stop()
         q_win.stop()
+        q_up.stop()
         spark.stop()
 
 

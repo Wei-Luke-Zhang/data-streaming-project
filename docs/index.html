@@ -7,8 +7,7 @@
 <!--
   Group members: this page is plain HTML. Edit it on github.com (pencil icon) or locally,
   commit to the publishing branch, and GitHub Pages updates in about a minute.
-  The two demo pages (single.html, radar.html) are generated: do not edit them by hand;
-  rebuild them with src/build_pages.py and `python3 src/page_multi.py --public`.
+  radar.html is generated: do not edit it by hand; rebuild and publish it with ./update_site.sh.
 -->
 <style>
 :root{--page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--s1:#2a78d6;--s2:#eb6834}
@@ -39,33 +38,46 @@ a{color:var(--s1)}
 <body>
 <div class="wrap">
   <h1>Bilibili Heat Radar <span class="zh">B站热度雷达</span></h1>
-  <p class="lead">A streaming “tool + aggregator” for Bilibili: comments and danmaku are replayed through Kafka and
-    Spark Structured Streaming to rank videos by heat, flag videos likely to take off, and detect rising topics.</p>
+  <p class="lead">A streaming “tool + aggregator” for Bilibili's music zone: comments are replayed through Kafka and
+    Spark Structured Streaming into one dashboard with three levels, platform, uploader and video, that ranks by heat,
+    flags videos likely to take off, and detects rising topics.</p>
   <p class="note">PSL · Data Streaming · group project</p>
 
   <div class="cards">
-    <a class="card" href="radar.html">
-      <h3>Multi-video radar <span class="zh">多视频雷达</span></h3>
-      <p>95 videos over 14 days: real-time and total heat rankings, early hit prediction at 1, 2 and 6 hours, rising topics, and late entrants picked up mid-way.</p>
+    <a class="card" href="radar.html#platform">
+      <h3>Platform <span class="zh">平台</span></h3>
+      <p>February 2020 in the music zone: 3,608 videos and 2,230 uploaders. Comments per hour, rankings of videos and uploaders, rising topics, new entrants.</p>
       <span class="go">Open the radar →</span>
     </a>
-    <a class="card" href="single.html">
-      <h3>Single-video replay <span class="zh">单视频回放</span></h3>
-      <p>One video's comments and danmaku replayed from a recorded Spark run: windows, watermark, dedupe, the dead-letter queue and burst alerts.</p>
-      <span class="go">Open the replay →</span>
+    <a class="card" href="radar.html#up">
+      <h3>Uploader <span class="zh">UP 主</span></h3>
+      <p>Heat summed over an uploader's videos, their videos on the radar, hourly activity and track record.</p>
+      <span class="go">Open the top uploader →</span>
+    </a>
+    <a class="card" href="radar.html#video">
+      <h3>Video <span class="zh">视频</span></h3>
+      <p>Hourly comments, real-time and total heat, and a hit probability re-scored 1, 2 and 6 hours after publish.</p>
+      <span class="go">Open the top video →</span>
+    </a>
+    <a class="card" href="radar.html#system">
+      <h3>System <span class="zh">系统</span></h3>
+      <p>Pipeline status (watermark, late, duplicate and bad records), architecture, and the prediction model's test results.</p>
+      <span class="go">Open the system view →</span>
     </a>
   </div>
+  <p class="note">Also: a <a href="single.html">single-video replay</a> <span class="zh">单视频回放</span> of one recorded Spark run,
+    with comments and danmaku, showing windows, watermark, deduplication, the dead-letter queue and burst alerts on one video.</p>
 
   <h2>How it works <span class="zh">工作原理</span></h2>
-<pre>producer ──► Kafka topics (key = bvid) ──► Spark Structured Streaming (1 s trigger)
-                                             ├─ validation   → dead-letter topic
-                                             ├─ watermark 15 min + dropDuplicatesWithinWatermark
-                                             │    → foreachBatch: rankings, predictions, topics
-                                             └─ groupBy(window(10 min), bvid), append mode
-                                                  → final window counts
-batch layer: history of late entrants + logistic-regression predictor (time split)</pre>
-  <p>The pages here replay precomputed runs so they work without Kafka or Spark. To run the live pipeline, see the
-    <a href="https://github.com/Wei-Luke-Zhang/data-streaming-project">repository</a> (<code>./run_multi.sh</code>, <code>./run_single.sh</code>).</p>
+<pre>producer ──► Kafka bili.multi.comments (key = bvid) ──► Spark Structured Streaming (1 s trigger)
+  ├─ validation → dead-letter topic
+  ├─ watermark 15 min + dropDuplicatesWithinWatermark(eid)
+  │    → foreachBatch: video, uploader and platform state (rankings, predictions, topics)
+  ├─ groupBy(window(10 min), bvid), append mode → final video windows
+  └─ stream-static join (bvid → uploader) + groupBy(window(1 h), uploader) → final uploader-hours
+batch layer: history of older videos, uploader table, logistic-regression predictor (time split)</pre>
+  <p>The page here replays a precomputed run, so it works without Kafka or Spark. To run the live pipeline, see the
+    <a href="https://github.com/Wei-Luke-Zhang/data-streaming-project">repository</a> (<code>./run_multi.sh</code>).</p>
 
   <h2>Team <span class="zh">组员</span></h2>
   <table>
@@ -77,16 +89,15 @@ batch layer: history of late entrants + logistic-regression predictor (time spli
 
   <h2>Data and privacy <span class="zh">数据说明</span></h2>
   <ul>
-    <li>Comments and danmaku come from a research crawl shared with coauthors and are not published here.</li>
-    <li>The public pages contain no comment or danmaku text and no usernames: only counts, charts, video titles and keywords. Uploader names appear only where they are part of a public video title.</li>
+    <li>Comments come from a research crawl shared with coauthors and are not published here.</li>
+    <li>The public page contains no comment text and no usernames: only counts, charts, video titles and keywords. Uploaders are shown by a numeric id; their names can still appear inside public video titles or as keywords.</li>
     <li>Delivery delays, duplicates and corrupted records in the replay are simulated to exercise the pipeline.</li>
   </ul>
 
   <h2>Updating this site <span class="zh">如何更新</span></h2>
   <ul>
     <li>This page (<code>docs/index.html</code>) is hand-written: edit it on GitHub or locally and commit.</li>
-    <li><code>docs/radar.html</code> and <code>docs/single.html</code> are generated from the local data:
-      <code>python3 src/page_multi.py --public</code> and <code>python3 src/build_pages.py</code>.</li>
+    <li><code>docs/radar.html</code> is generated from the local data: run <code>./update_site.sh</code>, which rebuilds it, commits and pushes.</li>
   </ul>
 </div>
 </body>
